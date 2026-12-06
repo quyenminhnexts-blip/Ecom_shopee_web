@@ -10,6 +10,7 @@ const order = (amount: number, extra: Partial<Order> = {}): Order => ({
   status: "COMPLETED",
   totalAmount: amount,
   returned: false,
+  items: [],
   ...extra,
 });
 const ad = (expense: number, gmv: number, campaignId = "a"): AdDailyPerformance => ({
@@ -68,5 +69,18 @@ describe("campaignTable", () => {
     const rows = campaignTable([ad(100, 500, "a"), ad(300, 900, "b"), ad(100, 300, "a")]);
     expect(rows.map((r) => r.campaignId)).toEqual(["b", "a"]);
     expect(rows[1].roas).toBeCloseTo(4);
+  });
+});
+
+import { cancelReasons, paretoCount, productTable } from "../analytics";
+
+describe("analytics", () => {
+  it("bảng sản phẩm bỏ đơn huỷ, tính tỷ trọng và nhóm 80%", () => {
+    const o = (name: string, amount: number, extra: Partial<Order> = {}) => order(amount, { items: [{ name, quantity: 1, price: amount }], ...extra });
+    const rows = productTable([o("A", 800), o("B", 150), o("C", 50), o("A", 999, { status: "CANCELLED", cancelReason: "Hết hàng" })]);
+    expect(rows.map((r) => r.name)).toEqual(["A", "B", "C"]);
+    expect(rows[0].share).toBeCloseTo(0.8);
+    expect(paretoCount(rows)).toBe(1);
+    expect(cancelReasons([o("A", 999, { status: "CANCELLED", cancelReason: "Hết hàng" })])).toEqual([{ reason: "Hết hàng", count: 1, amount: 999 }]);
   });
 });

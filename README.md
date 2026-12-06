@@ -20,6 +20,10 @@ Mở http://localhost:3000.
 | Màn hình | Nội dung |
 |---|---|
 | Tổng quan (`/`) | 6 chỉ số: doanh số, doanh thu thuần, chi phí QC, % chi phí QC, ROAS theo GMV Shopee, ROAS theo doanh thu thuần, so với kỳ trước. Chọn Hôm nay / Hôm qua / 7 ngày / 30 ngày / tự chọn ngày. Biểu đồ, bảng chiến dịch, doanh thu mất do huỷ và hoàn. |
+| Phân tích (`/phan-tich`) | 7 / 30 ngày; tab Tổng quan (việc nên làm, phễu quảng cáo, đơn theo giờ, lý do huỷ), Sản phẩm (nhóm 80% doanh thu), Đơn huỷ, Quảng cáo. |
+| Hàng hoàn (`/hang-hoan`) | Dữ liệu mẫu. Lọc, tick kiện đã kiểm rồi xác nhận, báo có vấn đề, cảnh báo hạn khiếu nại. |
+| Quảng cáo tự động (`/quang-cao-tu-dong`) | Giao diện cài đặt, chưa chỉnh quảng cáo thật: kiểu chạy, ROAS mục tiêu, luật, bật/tắt từng chiến dịch, duyệt đề nghị tăng ngân sách, nhật ký. |
+| Flash Sale (`/flash-sale`) | Dữ liệu mẫu. 4 bước: khung giờ → sản phẩm → giá, số suất → kiểm tra và tạo. |
 | Kết nối shop (`/ket-noi`) | Tình trạng cấu hình và các bước nối Shopee. |
 | `/api/sync` | Tác vụ nền: kéo số và lưu vào Supabase. |
 
@@ -70,6 +74,15 @@ Partner Key chỉ nằm trên máy chủ, không bao giờ gửi xuống trình 
 4. Thử đồng bộ: `curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/sync`
 
 Bộ hẹn giờ gọi `/api/sync` 15–30 phút một lần, và mỗi đêm 1h gọi `/api/sync?days=7` để đối soát. Chọn nơi chạy hẹn giờ khi chọn nơi đưa web lên mạng.
+
+## Bản dùng thử (artifact)
+
+Gói toàn bộ giao diện thành một file HTML để bấm thử mà không cần chạy máy chủ:
+
+```bash
+npm run build && npm start          # app ở http://localhost:3000
+npm run preview:build               # tạo preview/index.html (cần Playwright)
+```
 
 ## Lệnh hay dùng
 

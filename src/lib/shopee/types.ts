@@ -20,6 +20,13 @@ export type OrderStatus =
   | "CANCELLED"
   | "TO_RETURN";
 
+export interface OrderItem {
+  name: string;
+  quantity: number;
+  /** Đơn giá sau giảm (đồng). */
+  price: number;
+}
+
 export interface Order {
   orderSn: string;
   createdAt: Date;
@@ -28,6 +35,9 @@ export interface Order {
   totalAmount: number;
   /** Đơn đã có yêu cầu trả hàng/hoàn tiền được chấp nhận. */
   returned: boolean;
+  items: OrderItem[];
+  /** Lý do huỷ Shopee ghi (chỉ có ở đơn huỷ). */
+  cancelReason?: string;
 }
 
 /** Hiệu quả một chiến dịch quảng cáo trong một ngày. */

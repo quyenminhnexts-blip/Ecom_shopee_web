@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const MAIN = [{ href: "/", label: "Tổng quan" }];
-const SOON = ["Phân tích", "Hàng hoàn", "Quảng cáo tự động", "Flash Sale"];
+const MAIN = [
+  { href: "/", label: "Tổng quan" },
+  { href: "/phan-tich", label: "Phân tích" },
+  { href: "/hang-hoan", label: "Hàng hoàn" },
+  { href: "/quang-cao-tu-dong", label: "Quảng cáo tự động" },
+  { href: "/flash-sale", label: "Flash Sale" },
+];
 
 export function NavLinks() {
   const path = usePathname();
@@ -16,11 +21,6 @@ export function NavLinks() {
         <Link key={l.href} href={l.href} className={cls(l.href)}>
           {l.label}
         </Link>
-      ))}
-      {SOON.map((s) => (
-        <span key={s} className="soon" aria-disabled="true">
-          {s} <small>sắp có</small>
-        </span>
       ))}
       <div className="grp">Tài khoản</div>
       <Link href="/ket-noi" className={cls("/ket-noi")}>

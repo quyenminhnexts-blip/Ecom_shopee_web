@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { CumulativeChart, DailyChart } from "@/components/charts";
 import { campaignTable, change, computeMetrics, cumulativeByHour, dailySeries } from "@/lib/metrics";
-import { dec, delta, money, pct, roas, vnd } from "@/lib/format";
+import { dec, money, pct, roas, vnd } from "@/lib/format";
+import { Kpi } from "@/components/kpi";
+import { LoadError } from "@/components/load-error";
+import { loadPeriods } from "@/lib/load";
 import { PRESETS, parseRange, toTimeRange, type DashboardRange } from "@/lib/range";
 import { getShopDataSource } from "@/lib/shopee";
 import { addDays, formatVnTime, vnDateKey, vnHour } from "@/lib/time";
@@ -23,36 +26,18 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   await io();
   const now = new Date();
   const range = parseRange(params, now);
-  const source = getShopDataSource();
-
-  // Kỳ trước: lùi đúng số ngày của kỳ này, và cắt ở cùng thời điểm (hôm nay tới 15h ↔ hôm qua tới 15h).
-  const cur = toTimeRange(range.fromKey, range.toKey);
-  const shiftMs = range.days.length * 86_400_000;
-  const prev = { from: new Date(cur.from.getTime() - shiftMs), to: new Date(Math.min(cur.to.getTime(), now.getTime()) - shiftMs) };
   const isToday = range.preset === "hom-nay";
-  const yesterday = toTimeRange(addDays(range.fromKey, -1), addDays(range.fromKey, -1));
 
   let data;
   try {
-    const [shop, orders, ads, prevOrders, prevAds, yOrders] = await Promise.all([
-      source.getShopInfo(),
-      source.getOrders(cur),
-      source.getAdDailyPerformance(cur),
-      source.getOrders(prev),
-      source.getAdDailyPerformance(prev),
-      isToday ? source.getOrders(yesterday) : Promise.resolve([]),
+    const yKey = addDays(range.fromKey, -1);
+    const [p, yOrders] = await Promise.all([
+      loadPeriods(range, now),
+      isToday ? getShopDataSource().getOrders(toTimeRange(yKey, yKey)) : Promise.resolve([]),
     ]);
-    data = { shop, orders, ads, prevOrders, prevAds, yOrders };
+    data = { ...p, yOrders };
   } catch (e) {
-    return (
-      <div className="card">
-        <h2>Không lấy được số liệu</h2>
-        <p className="mut">{e instanceof Error ? e.message : String(e)}</p>
-        <p className="sm mut">
-          Kiểm tra cấu hình ở trang <Link href="/ket-noi">Kết nối shop</Link>.
-        </p>
-      </div>
-    );
+    return <LoadError error={e} />;
   }
 
   const m = computeMetrics(data.orders, data.ads);
@@ -202,20 +187,6 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
-function Kpi(props: { label: string; value: string; sub?: string; d: number | null; upIsBad?: boolean; highlight?: boolean }) {
-  const good = props.d == null || props.d === 0 ? null : props.d > 0 !== !!props.upIsBad;
-  return (
-    <div className={props.highlight ? "k hl" : "k"}>
-      <div className="l">{props.label}</div>
-      <div className="v num">{props.value}</div>
-      <div className="d">
-        {props.d != null && <span className={good == null ? "" : good ? "up" : "dn"}>{delta(props.d)} </span>}
-        {props.sub}
-      </div>
-    </div>
-  );
-}
-
 function RangePicker({ range }: { range: DashboardRange }) {
   const today = vnDateKey(new Date());
   return (
@@ -233,3 +204,4 @@ function RangePicker({ range }: { range: DashboardRange }) {
     </div>
   );
 }
+

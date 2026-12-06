@@ -9,17 +9,27 @@ import { eachDay, vnDateKey, vnStartOfDay } from "../time";
  * Ngày hôm nay chỉ có các đơn tới thời điểm hiện tại.
  */
 
-const PRODUCTS = [
+export const PRODUCTS = [
   { name: "Combo 02 Bó gối Pickleball ZenK Đen", price: 1_240_000 },
   { name: "Đai bảo vệ xương bánh chè Mizuno JointStrap", price: 455_000 },
   { name: "Bó đầu gối Mizuno ZenK thoáng khí", price: 430_000 },
   { name: "Combo 02 Bó gối nữ Mizuno ZenK trắng", price: 1_550_000 },
 ];
 
-const CAMPAIGNS = [
+export const CAMPAIGNS = [
   { id: "c-1001", name: "Đai bánh chè Mizuno JointStrap – Tăng tốc", budget: 422_000, roas: 11 },
   { id: "c-1002", name: "Tự động chọn sản phẩm (cấp shop)", budget: 500_000, roas: 5.5 },
   { id: "c-1003", name: "Combo bó gối Pickleball – Tìm kiếm", budget: 300_000, roas: 7.5 },
+];
+
+const CANCEL_REASONS = [
+  "Hết hàng",
+  "Hết hàng",
+  "Hết hàng",
+  "Người bán không gửi đúng hạn",
+  "Chưa được thanh toán",
+  "Đổi ý, không muốn mua",
+  "Lý do khác",
 ];
 
 /** Trọng số đơn theo giờ: đông 9h–11h và 20h–22h, vắng ban đêm. */
@@ -67,7 +77,11 @@ function ordersForDay(dateKey: string): Order[] {
     const roll = rand();
     let status: OrderStatus = "COMPLETED";
     let returned = false;
-    if (roll < 0.12) status = "CANCELLED";
+    let cancelReason: string | undefined;
+    if (roll < 0.12) {
+      status = "CANCELLED";
+      cancelReason = CANCEL_REASONS[Math.floor(rand() * CANCEL_REASONS.length)];
+    }
     else if (roll < 0.16) {
       status = "COMPLETED";
       returned = true;
@@ -78,6 +92,8 @@ function ordersForDay(dateKey: string): Order[] {
       status,
       totalAmount: p.price * qty,
       returned,
+      items: [{ name: p.name, quantity: qty, price: p.price }],
+      cancelReason,
     });
   }
   return orders;
