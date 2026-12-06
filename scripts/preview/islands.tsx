@@ -7,6 +7,7 @@ import { ReturnsBoard } from "@/app/hang-hoan/returns-board";
 import { ProfitPanel } from "@/app/phan-tich/profit-panel";
 import { Bell } from "@/components/bell";
 import { NOTICES } from "@/lib/mock/notifications";
+import { GoalsApp } from "@/app/muc-tieu/goals-app";
 import { AutoAds } from "@/app/quang-cao-tu-dong/auto-ads";
 import { FlashSaleApp } from "@/app/flash-sale/flash-sale-app";
 import { MOCK_RETURNS } from "@/lib/mock/returns";
@@ -22,6 +23,7 @@ async function mount() {
   const islands: Record<string, (el: HTMLElement) => React.ReactNode> = {
     bell: () => <Bell notices={NOTICES} />,
     profit: (el) => <ProfitPanel {...JSON.parse(el.dataset.props ?? "{}")} />,
+    goals: (el) => <GoalsApp {...JSON.parse(el.dataset.props ?? "{}")} />,
     returns: () => <ReturnsBoard initial={MOCK_RETURNS} />,
     "auto-ads": () => <AutoAds campaigns={ads.campaigns} roas30={ads.roas30} log={ads.log} target={ads.target} />,
     "flash-sale": () => {

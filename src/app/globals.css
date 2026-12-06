@@ -253,3 +253,10 @@ button.tab { background: none; border-top: 0; border-left: 0; border-right: 0; c
 .notice { display: grid; gap: 2px; padding: 10px 8px; border-radius: 10px; text-decoration: none; color: inherit; }
 .notice:hover { background: var(--bg); }
 .notice.read { opacity: 0.6; }
+
+/* Mục tiêu & giá vốn */
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 50; max-width: calc(100vw - 32px); }
+.radio-row label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.goals-t th { white-space: nowrap; }
+.goals-t td:first-child { min-width: 200px; }
+.goals-t th, .goals-t td { padding-inline: 6px; }

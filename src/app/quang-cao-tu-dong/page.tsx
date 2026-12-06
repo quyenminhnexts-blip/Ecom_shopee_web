@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { io } from "next/cache";
 import { getShopDataSource } from "@/lib/shopee";
 import { loadAutoAdsData } from "@/lib/auto-ads-data";
@@ -21,6 +22,10 @@ export default function Page() {
             hệ thống báo cho bạn, tạm ngừng điều chỉnh chiến dịch đó 1 tiếng rồi tự điều chỉnh tiếp.
           </div>
         </div>
+      </div>
+      <div className="note">
+        ROAS mục tiêu của từng sản phẩm được tính từ mục tiêu tháng và giá vốn bạn nhập ở <Link href="/muc-tieu">Mục tiêu & giá vốn</Link>. Hệ thống không
+        bao giờ hạ ROAS dưới mức sàn của chế độ bạn chọn (Giữ lãi, Tăng trưởng, Xả hàng).
       </div>
       <Suspense fallback={<p className="mut">Đang tải…</p>}>
         <Settings />

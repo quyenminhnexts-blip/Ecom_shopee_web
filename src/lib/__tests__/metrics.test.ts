@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { campaignTable, computeMetrics, cumulativeByHour } from "../metrics";
 import type { AdDailyPerformance, Order } from "../shopee/types";
 import { vnStartOfDay } from "../time";
+import { floorRoas, monthPace, productRoas } from "../goals";
 
 const at = (h: number) => new Date(vnStartOfDay("2026-12-06").getTime() + h * 3_600_000);
 const order = (amount: number, extra: Partial<Order> = {}): Order => ({
@@ -82,5 +83,30 @@ describe("analytics", () => {
     expect(rows[0].share).toBeCloseTo(0.8);
     expect(paretoCount(rows)).toBe(1);
     expect(cancelReasons([o("A", 999, { status: "CANCELLED", cancelReason: "Hết hàng" })])).toEqual([{ reason: "Hết hàng", count: 1, amount: 999 }]);
+  });
+});
+
+
+describe("goals", () => {
+  it("tính ROAS hoà vốn và giữ lãi", () => {
+    const r = productRoas(200_000, 80_000, { maxAdCost: 0.3, keepProfit: 0.15 });
+    expect(r.marginBeforeAds).toBe(77_000);
+    expect(r.breakEven).toBeCloseTo(1.08 / 0.385, 3);
+    expect(r.keepProfit).toBeCloseTo(1.08 / 0.235, 3);
+    expect(floorRoas(r, "tang-truong")).toBeCloseTo((1.08 / 0.385) * 1.2, 3);
+  });
+  it("trần chi phí QC kéo ROAS lên", () => {
+    const r = productRoas(200_000, 80_000, { maxAdCost: 0.1, keepProfit: 0.05 });
+    expect(r.keepProfit).toBeCloseTo(10.8, 3);
+  });
+  it("giá không đủ bù vốn thì không có ROAS", () => {
+    const r = productRoas(100_000, 90_000, { maxAdCost: 0.2, keepProfit: 0.1 });
+    expect(r.breakEven).toBeNull();
+    expect(floorRoas(r, "xa-hang")).toBeNull();
+  });
+  it("nhịp tháng", () => {
+    const p = monthPace({ month: "2026-12", netRevenue: 300_000_000, maxAdCost: 0.15, keepProfit: 0.1 }, { netRevenue: 40_000_000, adSpend: 6_000_000 }, 6, 31);
+    expect(p.adBudget).toBe(45_000_000);
+    expect(p.suggest).toBe("tang-truong");
   });
 });

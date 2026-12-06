@@ -30,7 +30,7 @@ const VIEWS = [
 for (const k of ["30-ngay", "7-ngay"])
   for (const tab of ["tong-quan", "ban-hang", "san-pham", "don-huy", "quang-cao", "khach-hang", "lai-lo"])
     VIEWS.push([`phan-tich-${k}-${tab}`, `/phan-tich?k=${k}${tab === "tong-quan" ? "" : `&tab=${tab}`}`, "/phan-tich"]);
-VIEWS.push(["hang-hoan", "/hang-hoan", "/hang-hoan"], ["quang-cao-tu-dong", "/quang-cao-tu-dong", "/quang-cao-tu-dong"], ["flash-sale", "/flash-sale", "/flash-sale"], ["ket-noi", "/ket-noi", "/ket-noi"]);
+VIEWS.push(["hang-hoan", "/hang-hoan", "/hang-hoan"], ["muc-tieu", "/muc-tieu", "/muc-tieu"], ["quang-cao-tu-dong", "/quang-cao-tu-dong", "/quang-cao-tu-dong"], ["flash-sale", "/flash-sale", "/flash-sale"], ["ket-noi", "/ket-noi", "/ket-noi"]);
 
 const urlToId = new Map(VIEWS.map(([id, url]) => [url.replaceAll("&", "&amp;"), id]));
 urlToId.set("/phan-tich", "phan-tich-30-ngay-tong-quan");

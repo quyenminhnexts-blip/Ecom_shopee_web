@@ -7,6 +7,7 @@ const MAIN = [
   { href: "/", label: "Tổng quan" },
   { href: "/phan-tich", label: "Phân tích" },
   { href: "/hang-hoan", label: "Hàng hoàn" },
+  { href: "/muc-tieu", label: "Mục tiêu & giá vốn" },
   { href: "/quang-cao-tu-dong", label: "Quảng cáo tự động" },
   { href: "/flash-sale", label: "Flash Sale" },
 ];
