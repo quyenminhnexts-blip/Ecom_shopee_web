@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { campaignTable, computeMetrics, cumulativeByHour } from "../metrics";
+import type { AdDailyPerformance, Order } from "../shopee/types";
+import { vnStartOfDay } from "../time";
+
+const at = (h: number) => new Date(vnStartOfDay("2026-12-06").getTime() + h * 3_600_000);
+const order = (amount: number, extra: Partial<Order> = {}): Order => ({
+  orderSn: Math.random().toString(36),
+  createdAt: at(10),
+  status: "COMPLETED",
+  totalAmount: amount,
+  returned: false,
+  ...extra,
+});
+const ad = (expense: number, gmv: number, campaignId = "a"): AdDailyPerformance => ({
+  campaignId,
+  campaignName: campaignId,
+  date: "2026-12-06",
+  impressions: 0,
+  clicks: 0,
+  expense,
+  gmv,
+  orders: 0,
+  dailyBudget: null,
+});
+
+describe("computeMetrics", () => {
+  it("doanh thu thuần = doanh số trừ huỷ và hoàn", () => {
+    const m = computeMetrics(
+      [order(1_000_000), order(500_000, { status: "CANCELLED" }), order(300_000, { returned: true }), order(200_000, { status: "TO_RETURN" })],
+      [ad(100_000, 800_000)],
+    );
+    expect(m.grossSales).toBe(2_000_000);
+    expect(m.cancelledAmount).toBe(500_000);
+    expect(m.returnedAmount).toBe(500_000);
+    expect(m.netRevenue).toBe(1_000_000);
+    expect(m.adCostRatio).toBeCloseTo(0.1);
+    expect(m.roasGmv).toBeCloseTo(8);
+    expect(m.roasNet).toBeCloseTo(10);
+  });
+
+  it("không chia cho 0", () => {
+    const m = computeMetrics([], []);
+    expect(m.adCostRatio).toBeNull();
+    expect(m.roasGmv).toBeNull();
+    expect(m.roasNet).toBeNull();
+  });
+
+  it("đơn huỷ có cờ hoàn chỉ bị trừ một lần", () => {
+    const m = computeMetrics([order(100, { status: "CANCELLED", returned: true })], []);
+    expect(m.netRevenue).toBe(0);
+    expect(m.returnedCount).toBe(0);
+  });
+});
+
+describe("cumulativeByHour", () => {
+  it("cộng dồn theo giờ Việt Nam", () => {
+    const c = cumulativeByHour([order(100, { createdAt: at(0.5) }), order(200, { createdAt: at(9.2) })]);
+    expect(c[0]).toBe(100);
+    expect(c[8]).toBe(100);
+    expect(c[9]).toBe(300);
+    expect(c[23]).toBe(300);
+  });
+});
+
+describe("campaignTable", () => {
+  it("gộp theo chiến dịch, chi phí cao xếp trước", () => {
+    const rows = campaignTable([ad(100, 500, "a"), ad(300, 900, "b"), ad(100, 300, "a")]);
+    expect(rows.map((r) => r.campaignId)).toEqual(["b", "a"]);
+    expect(rows[1].roas).toBeCloseTo(4);
+  });
+});
