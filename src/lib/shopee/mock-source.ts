@@ -32,6 +32,21 @@ const CANCEL_REASONS = [
   "Lý do khác",
 ];
 
+const PROVINCES: [string, number][] = [
+  ["TP. Hồ Chí Minh", 30], ["Hà Nội", 26], ["Đà Nẵng", 6], ["Bình Dương", 6], ["Đồng Nai", 5],
+  ["Hải Phòng", 5], ["Cần Thơ", 4], ["Khánh Hoà", 3], ["Nghệ An", 3], ["Tỉnh khác", 12],
+];
+const CHANNELS: [NonNullable<Order["channel"]>, number][] = [
+  ["Quảng cáo", 45], ["Thẻ sản phẩm", 30], ["Tiếp thị liên kết", 15], ["Video", 6], ["Live", 4],
+];
+
+function pickWeighted<T>(list: [T, number][], r: number): T {
+  const total = list.reduce((s, [, w]) => s + w, 0);
+  let x = r * total;
+  for (const [v, w] of list) if ((x -= w) <= 0) return v;
+  return list[list.length - 1][0];
+}
+
 /** Trọng số đơn theo giờ: đông 9h–11h và 20h–22h, vắng ban đêm. */
 const HOUR_WEIGHT = [1, 0.5, 0.3, 0.2, 0.2, 0.4, 1, 2, 3, 5, 5, 4.5, 3.5, 3, 3, 3, 3, 3.2, 3.5, 4, 5, 5, 4, 2];
 
@@ -94,6 +109,9 @@ function ordersForDay(dateKey: string): Order[] {
       returned,
       items: [{ name: p.name, quantity: qty, price: p.price }],
       cancelReason,
+      province: pickWeighted(PROVINCES, rand()),
+      buyerId: `b${Math.floor(rand() * (rand() < 0.25 ? 40 : 4000))}`,
+      channel: pickWeighted(CHANNELS, rand()),
     });
   }
   return orders;

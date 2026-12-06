@@ -66,8 +66,14 @@ export function ReturnsBoard({ initial }: { initial: ReturnParcel[] }) {
             ))}
           </div>
           <div className="range">
+            <button className="btn" onClick={() => exportCsv(shown)}>
+              Xuất Excel
+            </button>
+            <button className="btn" onClick={() => window.print()}>
+              In / PDF
+            </button>
             <button className="btn" disabled={!picked.size} onClick={() => set(picked, "co-van-de")}>
-              Báo có vấn đề
+              Báo chưa nhận / có vấn đề
             </button>
             <button className="btn p" disabled={!picked.size} onClick={() => set(picked, "da-nhan")}>
               Xác nhận đã nhận đủ{picked.size ? ` (${picked.size})` : ""}
@@ -126,8 +132,21 @@ export function ReturnsBoard({ initial }: { initial: ReturnParcel[] }) {
             </tbody>
           </table>
         </div>
-        <p className="sm mut">Tick các kiện đã về kho và đã kiểm, rồi bấm xác nhận một lần. Kiện sai hàng hoặc thiếu thì bấm “Báo có vấn đề”.</p>
+        <p className="sm mut">Tick các kiện đã về kho và đã kiểm, rồi bấm xác nhận một lần. Kiện sai hàng, thiếu, hoặc Shopee báo đã giao mà shop chưa nhận thì bấm “Báo chưa nhận / có vấn đề” để khiếu nại trước hạn.</p>
       </div>
     </>
   );
+}
+
+/** Tải danh sách đang xem thành file CSV (mở được bằng Excel). */
+function exportCsv(rows: ReturnParcel[]) {
+  const head = ["Mã đơn", "Sản phẩm", "Lý do", "Gửi trả (ngày trước)", "Giá trị", "Tình trạng"];
+  const esc = (v: string | number) => `"${String(v).replaceAll('"', '""')}"`;
+  const body = rows.map((r) => [r.orderSn, r.product, r.reason, r.sentDaysAgo, r.value, RETURN_STATUS_LABEL[r.status]].map(esc).join(","));
+  const blob = new Blob(["\ufeff" + [head.map(esc).join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "hang-hoan.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
 }

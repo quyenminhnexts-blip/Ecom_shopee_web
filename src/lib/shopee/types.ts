@@ -38,6 +38,12 @@ export interface Order {
   items: OrderItem[];
   /** Lý do huỷ Shopee ghi (chỉ có ở đơn huỷ). */
   cancelReason?: string;
+  /** Tỉnh/thành người nhận. */
+  province?: string;
+  /** Mã người mua (để tính khách quay lại). */
+  buyerId?: string;
+  /** Kênh ra đơn. */
+  channel?: "Thẻ sản phẩm" | "Quảng cáo" | "Tiếp thị liên kết" | "Live" | "Video";
 }
 
 /** Hiệu quả một chiến dịch quảng cáo trong một ngày. */

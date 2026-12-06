@@ -3,9 +3,31 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { Kpi } from "@/components/kpi";
 import { LoadError } from "@/components/load-error";
-import { cancelReasons, orderHeatmap, paretoCount, productTable, suggestions } from "@/lib/analytics";
+import {
+  adHourMap,
+  byChannel,
+  byProvince,
+  byWeekday,
+  cancelReasons,
+  orderHeatmap,
+  orderValueBuckets,
+  ordersByHour,
+  paretoCount,
+  productTable,
+  profitInput,
+  repeatRate,
+  suggestions,
+} from "@/lib/analytics";
+import { DailyChart } from "@/components/charts";
+import { COST_BY_NAME } from "@/lib/mock/catalog";
+import { TRAFFIC_SOURCES, visitsForDay } from "@/lib/mock/shop-ops";
+import { getShopDataSource } from "@/lib/shopee";
+import { isCancelled } from "@/lib/metrics";
+import { toTimeRange } from "@/lib/range";
+import { addDays, vnDateKey } from "@/lib/time";
+import { ProfitPanel } from "./profit-panel";
 import { dec, money, pct, roas, vnd } from "@/lib/format";
-import { campaignTable, change, computeMetrics } from "@/lib/metrics";
+import { campaignTable, change, computeMetrics, dailySeries } from "@/lib/metrics";
 import { loadPeriods } from "@/lib/load";
 import { parseRange } from "@/lib/range";
 
@@ -15,11 +37,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const TABS = [
   { id: "tong-quan", label: "Tổng quan" },
+  { id: "ban-hang", label: "Bán hàng" },
   { id: "san-pham", label: "Sản phẩm" },
   { id: "don-huy", label: "Đơn huỷ" },
   { id: "quang-cao", label: "Quảng cáo" },
+  { id: "khach-hang", label: "Khách hàng" },
+  { id: "lai-lo", label: "Lãi lỗ" },
 ] as const;
-const SOON_TABS = ["Bán hàng", "Khách hàng", "Lãi lỗ"];
 type Tab = (typeof TABS)[number]["id"];
 
 export default function PhanTichPage({ searchParams }: { searchParams: SearchParams }) {
@@ -73,17 +97,15 @@ async function PhanTich({ searchParams }: { searchParams: SearchParams }) {
             {t.label}
           </Link>
         ))}
-        {SOON_TABS.map((s) => (
-          <span key={s} className="tab soon" title="Sắp có">
-            {s} · sắp có
-          </span>
-        ))}
       </nav>
 
-      {tab === "tong-quan" && <TongQuan m={m} p={p} data={data} />}
+      {tab === "tong-quan" && <TongQuan m={m} p={p} data={data} range={range} />}
       {tab === "san-pham" && <SanPham data={data} />}
       {tab === "don-huy" && <DonHuy m={m} data={data} />}
       {tab === "quang-cao" && <QuangCao data={data} />}
+      {tab === "ban-hang" && <BanHang range={range} data={data} />}
+      {tab === "khach-hang" && <KhachHang data={data} />}
+      {tab === "lai-lo" && <LaiLo data={data} now={now} />}
     </>
   );
 }
@@ -91,7 +113,13 @@ async function PhanTich({ searchParams }: { searchParams: SearchParams }) {
 type Data = Awaited<ReturnType<typeof loadPeriods>>;
 type M = ReturnType<typeof computeMetrics>;
 
-function TongQuan({ m, p, data }: { m: M; p: M; data: Data }) {
+function TongQuan({ m, p, data, range }: { m: M; p: M; data: Data; range: ReturnType<typeof parseRange> }) {
+  const visits = range.days.reduce((s, d) => s + visitsForDay(d), 0);
+  const prevVisits = range.days.reduce((s, d) => s + visitsForDay(addDays(d, -range.days.length)), 0);
+  const conv = visits ? m.orderCount / visits : 0;
+  const prevConv = prevVisits ? p.orderCount / prevVisits : 0;
+  const adShare = m.netRevenue ? data.orders.filter((o) => o.channel === "Quảng cáo" && !isCancelled(o)).reduce((s, o) => s + o.totalAmount, 0) / m.grossSales : 0;
+  const rep = repeatRate(data.orders);
   const impressions = data.ads.reduce((s, a) => s + a.impressions, 0);
   const clicks = data.ads.reduce((s, a) => s + a.clicks, 0);
   const adOrders = data.ads.reduce((s, a) => s + a.orders, 0);
@@ -111,6 +139,8 @@ function TongQuan({ m, p, data }: { m: M; p: M; data: Data }) {
         <Kpi label="Doanh số" value={money(m.grossSales)} d={change(m.grossSales, p.grossSales)} />
         <Kpi label="Sau huỷ, hoàn" value={money(m.netRevenue)} d={change(m.netRevenue, p.netRevenue)} highlight />
         <Kpi label="Đơn hàng" value={String(m.orderCount)} d={change(m.orderCount, p.orderCount)} />
+        <Kpi label="Lượt truy cập" value={visits.toLocaleString("vi-VN")} d={change(visits, prevVisits)} />
+        <Kpi label="Tỷ lệ chuyển đổi" value={pct(conv, 2)} d={change(conv, prevConv)} />
         <Kpi label="Giá trị đơn trung bình" value={vnd(m.orderCount ? m.grossSales / m.orderCount : 0)} />
         <Kpi label="Chi phí quảng cáo" value={money(m.adSpend)} d={change(m.adSpend, p.adSpend)} upIsBad />
         <Kpi label="ROAS" value={roas(m.roasGmv)} d={change(m.roasGmv, p.roasGmv)} />
@@ -147,7 +177,23 @@ function TongQuan({ m, p, data }: { m: M; p: M; data: Data }) {
             ))}
           </div>
           <p className="sm mut" style={{ marginBottom: 0 }}>
-            Cả shop: {m.orderCount} đơn đặt, giữ được {kept} đơn ({pct(m.orderCount ? kept / m.orderCount : null, 0)}) sau huỷ và hoàn.
+            Cả shop: {visits.toLocaleString("vi-VN")} lượt truy cập → {m.orderCount} đơn đặt → giữ được {kept} đơn ({pct(m.orderCount ? kept / m.orderCount : null, 0)}) sau huỷ và hoàn.
+          </p>
+        </div>
+        <div className="card">
+          <h2>Doanh số quảng cáo và tự nhiên</h2>
+          <div className="stackbar" role="img" aria-label="Tỷ trọng doanh số">
+            <b style={{ width: `${adShare * 100}%`, background: "var(--acc)" }} />
+            <b style={{ width: `${(1 - adShare) * 100}%`, background: "var(--s2)" }} />
+          </div>
+          <div className="legend">
+            <span><i style={{ background: "var(--acc)" }} />Từ quảng cáo {pct(adShare, 0)}</span>
+            <span><i style={{ background: "var(--s2)" }} />Tự nhiên và kênh khác {pct(1 - adShare, 0)}</span>
+          </div>
+          <p className="sm mut">Tự nhiên càng cao thì shop càng ít phụ thuộc quảng cáo.</p>
+          <h2 style={{ marginTop: 12 }}>Khách quay lại</h2>
+          <p style={{ margin: 0 }}>
+            <b className="num" style={{ fontSize: 22 }}>{pct(rep.rate)}</b> <span className="mut">· {rep.repeat}/{rep.buyers} khách mua từ 2 đơn trở lên trong kỳ</span>
           </p>
         </div>
         <div className="card">
@@ -240,6 +286,20 @@ function SanPham({ data }: { data: Data }) {
 function DonHuy({ m, data }: { m: M; data: Data }) {
   const reasons = cancelReasons(data.orders);
   const cancelled = data.orders.filter((o) => o.status === "CANCELLED" || o.status === "IN_CANCEL");
+  const group = (key: (o: (typeof cancelled)[number]) => string) => {
+    const map = new Map<string, { k: string; n: number; v: number }>();
+    for (const o of cancelled) {
+      const k = key(o);
+      const r = map.get(k) ?? { k, n: 0, v: 0 };
+      r.n += 1;
+      r.v += o.totalAmount;
+      map.set(k, r);
+    }
+    return [...map.values()].sort((a, b) => b.v - a.v);
+  };
+  const byProduct = group((o) => o.items[0]?.name ?? "Không rõ");
+  const byProv = group((o) => o.province ?? "Không rõ");
+  const real = cancelled.filter((o) => o.cancelReason !== "Chưa được thanh toán");
   return (
     <>
       <div className="st4">
@@ -254,6 +314,21 @@ function DonHuy({ m, data }: { m: M; data: Data }) {
         <div>
           <span className="sm mut">Tỷ lệ huỷ theo đơn</span>
           <b>{pct(m.orderCount ? m.cancelledCount / m.orderCount : null)}</b>
+        </div>
+        <div>
+          <span className="sm mut">Mất đơn thật</span>
+          <b>{real.length}</b>
+          <span className="sm mut">bỏ đơn chưa thanh toán</span>
+        </div>
+      </div>
+      <div className="g2">
+        <div className="card">
+          <h2>Theo sản phẩm</h2>
+          {byProduct.length === 0 ? <p className="mut">Không có đơn huỷ.</p> : <Bars rows={byProduct.map((r) => [`${r.k} · ${r.n} đơn`, r.v, money(r.v)])} />}
+        </div>
+        <div className="card">
+          <h2>Theo tỉnh</h2>
+          {byProv.length === 0 ? <p className="mut">Không có đơn huỷ.</p> : <Bars rows={byProv.map((r) => [`${r.k} · ${r.n} đơn`, r.v, money(r.v)])} />}
         </div>
       </div>
       <div className="g2">
@@ -287,7 +362,29 @@ function DonHuy({ m, data }: { m: M; data: Data }) {
 
 function QuangCao({ data }: { data: Data }) {
   const rows = campaignTable(data.ads);
+  const hours = adHourMap(data.orders, data.ads);
+  const avg = hours.reduce((s, h) => s + h.roas * h.spend, 0) / Math.max(1, hours.reduce((s, h) => s + h.spend, 0));
+  const good = hours.filter((h) => h.roas >= avg * 1.3).map((h) => h.hour);
+  const bad = hours.filter((h) => h.roas < avg * 0.6).map((h) => h.hour);
+  const tone = (r: number) => (r >= avg * 1.3 ? "var(--ok)" : r < avg * 0.6 ? "var(--bad)" : "var(--line)");
   return (
+    <>
+    <div className="card">
+      <h2>Giờ nào nên dồn tiền</h2>
+      <div className="hourmap" role="img" aria-label="ROAS ước tính theo giờ">
+        {hours.map((h) => (
+          <div key={h.hour} title={`${h.hour}h–${h.hour + 1}h: ROAS ~${dec(h.roas, 1)}, chi ~${money(h.spend)}`}>
+            <b style={{ background: tone(h.roas) }} />
+            <span>{h.hour % 3 ? "" : `${h.hour}h`}</span>
+          </div>
+        ))}
+      </div>
+      <div className="legend">
+        <span><i style={{ background: "var(--ok)" }} />Nên dồn tiền: {good.map((h) => `${h}h`).join(", ") || "—"}</span>
+        <span><i style={{ background: "var(--bad)" }} />Nên tắt hoặc giảm: {bad.map((h) => `${h}h`).join(", ") || "—"}</span>
+      </div>
+      <p className="sm mut" style={{ marginBottom: 0 }}>ROAS theo giờ là ước tính (ROAS trung bình {dec(avg, 1)}). Rê chuột lên từng ô để xem số.</p>
+    </div>
     <div className="card">
       <h2>Hiệu quả chiến dịch</h2>
       <div className="scroll">
@@ -323,6 +420,7 @@ function QuangCao({ data }: { data: Data }) {
         </table>
       </div>
     </div>
+    </>
   );
 }
 
@@ -344,3 +442,162 @@ function Bars({ rows }: { rows: [string, number, string][] }) {
     </>
   );
 }
+
+function BanHang({ range, data }: { range: ReturnType<typeof parseRange>; data: Data }) {
+  const wd = byWeekday(data.orders, data.ads);
+  const maxWd = Math.max(1, ...wd.map((w) => w.revenuePerDay));
+  const ch = byChannel(data.orders);
+  const hours = ordersByHour(data.orders.filter((o) => !isCancelled(o)));
+  const maxH = Math.max(1, ...hours);
+  const best = wd.reduce((a, b) => (b.revenuePerDay > a.revenuePerDay ? b : a));
+  return (
+    <>
+      <div className="card">
+        <h2>Doanh thu thuần và chi phí quảng cáo theo ngày</h2>
+        <div className="chart-wrap">
+          <DailyChart points={dailySeries(range.days, data.orders, data.ads)} />
+        </div>
+        <div className="legend">
+          <span><i style={{ background: "var(--acc)" }} />Doanh thu thuần</span>
+          <span><i style={{ background: "var(--s2)" }} />Chi phí quảng cáo</span>
+        </div>
+      </div>
+      <div className="g2">
+        <div className="card">
+          <h2>Theo thứ trong tuần</h2>
+          <p className="sm mut" style={{ marginTop: -6 }}>
+            {best.day} bán tốt nhất, trung bình {money(best.revenuePerDay)} mỗi ngày.
+          </p>
+          <table className="sm">
+            <thead>
+              <tr>
+                <th>Thứ</th>
+                <th>Doanh thu / ngày</th>
+                <th className="r">Đơn / ngày</th>
+                <th className="r">ROAS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {wd.map((w) => (
+                <tr key={w.day}>
+                  <td>{w.day}</td>
+                  <td>
+                    <div className="hbar" style={{ margin: 0 }}>
+                      <div className="meter" style={{ margin: 0 }}>
+                        <b style={{ width: `${(w.revenuePerDay / maxWd) * 100}%` }} />
+                      </div>
+                      <span className="num">{money(w.revenuePerDay)}</span>
+                    </div>
+                  </td>
+                  <td className="r num">{dec(w.ordersPerDay, 1)}</td>
+                  <td className="r num">{w.roas == null ? "—" : dec(w.roas, 2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card">
+          <h2>Theo kênh</h2>
+          <Bars rows={ch.map((c) => [`${c.channel} · ${c.orders} đơn`, c.revenue, money(c.revenue)])} />
+          <h2 style={{ marginTop: 16 }}>Theo giờ</h2>
+          <div className="hours" role="img" aria-label="Số đơn theo giờ">
+            {hours.map((n, h) => (
+              <div key={h} title={`${h}h: ${n} đơn`}>
+                <b style={{ height: `${(n / maxH) * 100}%` }} />
+                <span>{h % 3 ? "" : h}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function KhachHang({ data }: { data: Data }) {
+  const prov = byProvince(data.orders).slice(0, 10);
+  const val = orderValueBuckets(data.orders);
+  const rep = repeatRate(data.orders);
+  return (
+    <>
+      <div className="st4">
+        <div>
+          <span className="sm mut">Người mua</span>
+          <b>{rep.buyers}</b>
+        </div>
+        <div>
+          <span className="sm mut">Khách mua lại</span>
+          <b>{rep.repeat}</b>
+        </div>
+        <div>
+          <span className="sm mut">Tỷ lệ mua lại</span>
+          <b>{pct(rep.rate)}</b>
+        </div>
+        <div>
+          <span className="sm mut">Giá trị đơn ở giữa</span>
+          <b className="num">{money(val.median)}</b>
+        </div>
+      </div>
+      <div className="g2">
+        <div className="card">
+          <h2>Nguồn truy cập</h2>
+          <Bars rows={TRAFFIC_SOURCES.map(([l, v]) => [l, v, `${v}%`])} />
+          <p className="sm mut">Tỷ lệ mẫu. Bản thật lấy từ số liệu lượt truy cập của Shopee.</p>
+        </div>
+        <div className="card">
+          <h2>Phân bố giá trị đơn</h2>
+          <Bars rows={val.buckets.map((b) => [b.label, b.count, `${b.count} đơn`])} />
+          <div className="task" style={{ paddingBottom: 0 }}>
+            <span className="tag t-ok">Gợi ý mã giảm giá</span>
+            <p>
+              Một nửa số đơn dưới {money(val.median)}. Đặt mã giảm giá cho đơn từ <b className="num">{vnd(val.threshold)}</b> để khách mua thêm một món
+              mới đủ điều kiện.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Tỷ lệ chốt theo tỉnh</h2>
+        <div className="scroll">
+          <table className="stack">
+            <thead>
+              <tr>
+                <th>Tỉnh/thành</th>
+                <th className="r">Đơn đặt</th>
+                <th className="r">Giữ được</th>
+                <th className="r">Tỷ lệ giữ đơn</th>
+                <th className="r">Doanh thu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {prov.map((r) => (
+                <tr key={r.province}>
+                  <td data-l="Tỉnh/thành">{r.province}</td>
+                  <td data-l="Đơn đặt" className="r num">{r.orders}</td>
+                  <td data-l="Giữ được" className="r num">{r.kept}</td>
+                  <td data-l="Tỷ lệ giữ đơn" className={`r num ${r.keepRate < 0.8 ? "dn" : ""}`}>{pct(r.keepRate, 0)}</td>
+                  <td data-l="Doanh thu" className="r num">{money(r.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="sm mut" style={{ marginBottom: 0 }}>Tỉnh có tỷ lệ giữ đơn thấp (đỏ) nên cân nhắc tắt COD hoặc yêu cầu xác nhận trước khi gửi.</p>
+      </div>
+    </>
+  );
+}
+
+async function LaiLo({ data, now }: { data: Data; now: Date }) {
+  const today = vnDateKey(now);
+  const r6 = toTimeRange(addDays(today, -179), today);
+  const src = getShopDataSource();
+  const [o6, a6] = await Promise.all([src.getOrders(r6), src.getAdDailyPerformance(r6)]);
+  const input = { ...profitInput(data.orders, data.ads), months: profitInput(o6, a6).months };
+  return (
+    <div data-island="profit" data-props={JSON.stringify({ input, initialCosts: COST_BY_NAME })}>
+      <ProfitPanel input={input} initialCosts={COST_BY_NAME} />
+    </div>
+  );
+}
+

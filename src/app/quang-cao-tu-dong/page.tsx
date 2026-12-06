@@ -17,8 +17,8 @@ export default function Page() {
         <div>
           <h1>Quảng cáo tự động</h1>
           <div className="mut sm">
-            Hệ thống chỉ chỉnh ngân sách và ROAS của chiến dịch đang chạy, không tự bật hay tắt chiến dịch. Shopee giới hạn số lần thao tác mỗi ngày trên
-            từng sản phẩm quảng cáo, nên hệ thống đếm số lần đã chỉnh.
+            Hệ thống chỉ điều chỉnh ngân sách và ROAS của chiến dịch đang chạy, không tự bật hay tắt chiến dịch. Chiến dịch nào bị chỉnh ngoài ShopOps thì
+            hệ thống báo cho bạn, tạm ngừng điều chỉnh chiến dịch đó 1 tiếng rồi tự điều chỉnh tiếp.
           </div>
         </div>
       </div>
@@ -31,10 +31,10 @@ export default function Page() {
 
 async function Settings() {
   await io();
-  const { campaigns, roas30 } = await loadAutoAdsData(getShopDataSource(), new Date());
+  const d = await loadAutoAdsData(getShopDataSource(), new Date());
   return (
     <div data-island="auto-ads">
-      <AutoAds campaigns={campaigns} roas30={roas30} />
+      <AutoAds campaigns={d.campaigns} roas30={d.roas30} log={d.log} target={d.target} />
     </div>
   );
 }

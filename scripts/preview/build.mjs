@@ -28,7 +28,7 @@ const VIEWS = [
   ["30-ngay", "/?k=30-ngay", "/"],
 ];
 for (const k of ["30-ngay", "7-ngay"])
-  for (const tab of ["tong-quan", "san-pham", "don-huy", "quang-cao"])
+  for (const tab of ["tong-quan", "ban-hang", "san-pham", "don-huy", "quang-cao", "khach-hang", "lai-lo"])
     VIEWS.push([`phan-tich-${k}-${tab}`, `/phan-tich?k=${k}${tab === "tong-quan" ? "" : `&tab=${tab}`}`, "/phan-tich"]);
 VIEWS.push(["hang-hoan", "/hang-hoan", "/hang-hoan"], ["quang-cao-tu-dong", "/quang-cao-tu-dong", "/quang-cao-tu-dong"], ["flash-sale", "/flash-sale", "/flash-sale"], ["ket-noi", "/ket-noi", "/ket-noi"]);
 
@@ -78,6 +78,7 @@ const bundle = await esbuild.build({
   jsx: "automatic",
   tsconfig: path.join(root, "tsconfig.json"),
   define: { "process.env.NODE_ENV": '"production"' },
+  banner: { js: "var process={env:{NODE_ENV:\"production\"},emit:function(){}};" },
   alias: { "server-only": path.join(root, "scripts/preview/empty.js") },
 });
 const islandsJs = bundle.outputFiles[0].text.replaceAll("</script", "<\\/script");
@@ -113,6 +114,9 @@ const g=(document.querySelector('[href="#'+v+'"]')||{}).dataset?.g;
 document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
 window.scrollTo(0,0)};
 addEventListener('hashchange',show);show();
+/* Link do component vẽ lúc chạy (chuông, nút) vẫn là đường dẫn app: đổi sang #màn tương ứng. */
+const MAP=${JSON.stringify(Object.fromEntries([...urlToId].map(([u, id]) => [u.replaceAll("&amp;", "&"), id])))};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="/"]');if(!a)return;const id=MAP[a.getAttribute('href')];e.preventDefault();if(id)location.hash=id},true);
 }
 </script>
 <script>${islandsJs}</script>

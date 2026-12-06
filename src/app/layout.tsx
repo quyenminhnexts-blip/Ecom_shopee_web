@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { Suspense } from "react";
 import { Nav } from "@/components/nav";
+import { TopBar } from "@/components/topbar";
 import "./globals.css";
 
 const font = Be_Vietnam_Pro({
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<nav className="nav" />}>
             <Nav />
           </Suspense>
-          <main>{children}</main>
+          <main>
+            <TopBar />
+            {children}
+          </main>
         </div>
       </body>
     </html>
