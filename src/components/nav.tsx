@@ -1,8 +1,9 @@
 import { getShopDataSource } from "@/lib/shopee";
 import { NOTICES } from "@/lib/mock/notifications";
 import { NavLinks } from "./nav-links";
+import { TopBar } from "./topbar";
 
-/** Menu trái: tên shop, trạng thái kết nối và các màn hình. */
+/** Thanh menu ngang ở trên: tên app, các màn hình, shop đang xem, giờ cập nhật và chuông. */
 export async function Nav() {
   const shop = await getShopDataSource().getShopInfo().catch(() => null);
   const live = shop?.source === "shopee";
@@ -12,19 +13,22 @@ export async function Nav() {
   return (
     <nav className="nav" aria-label="Menu chính">
       <div className="brand">
-        Shop<b>Ops</b>
-      </div>
-      <div className="shopbox">
-        <span className="av">{(shop?.name ?? "?").charAt(0)}</span>
-        <div>
-          <b className="sm">{shop?.name.split(" — ")[0] ?? "Chưa kết nối"}</b>
-          <div className="sm mut">
-            <span className={live ? "dot live" : "dot"} />
-            {live ? "Đã nối Shopee" : "Dữ liệu mẫu"}
-          </div>
-        </div>
+        Well<b>Nex</b>
       </div>
       <NavLinks badges={badges} />
+      <div className="navright">
+        <div className="shopbox">
+          <span className="av">{(shop?.name ?? "?").charAt(0)}</span>
+          <div>
+            <b>{shop?.name.split(" — ")[0] ?? "Chưa kết nối"}</b>
+            <span className="mut">
+              <span className={live ? "dot live" : "dot"} />
+              {live ? "Đã nối Shopee" : "Dữ liệu mẫu"}
+            </span>
+          </div>
+        </div>
+        <TopBar />
+      </div>
     </nav>
   );
 }

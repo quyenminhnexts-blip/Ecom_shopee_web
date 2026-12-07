@@ -1,4 +1,4 @@
-# ShopOps
+# WellNex
 
 Web app vận hành shop Shopee: xem doanh thu thuần, chi phí quảng cáo, % chi phí quảng cáo và ROAS của shop, lấy số qua **Shopee Open Platform** (API chính thức).
 

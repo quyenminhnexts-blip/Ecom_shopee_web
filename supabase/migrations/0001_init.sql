@@ -1,4 +1,4 @@
--- ShopOps: bảng dữ liệu ban đầu.
+-- WellNex: bảng dữ liệu ban đầu.
 -- Chạy file này trong Supabase (SQL Editor) hoặc bằng `supabase db push`.
 -- Chỉ máy chủ (service role) đọc/ghi các bảng này; bật RLS và không tạo
 -- policy nào để trình duyệt không đọc được trực tiếp.

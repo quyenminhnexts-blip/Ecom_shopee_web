@@ -31,7 +31,7 @@ import { campaignTable, change, computeMetrics, dailySeries } from "@/lib/metric
 import { loadPeriods } from "@/lib/load";
 import { parseRange } from "@/lib/range";
 
-export const metadata = { title: "Phân tích — ShopOps" };
+export const metadata = { title: "Phân tích — WellNex" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

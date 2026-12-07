@@ -5,7 +5,7 @@ import { getShopDataSource } from "@/lib/shopee";
 import { loadAutoAdsData } from "@/lib/auto-ads-data";
 import { AutoAds } from "./auto-ads";
 
-export const metadata = { title: "Quảng cáo tự động — ShopOps" };
+export const metadata = { title: "Quảng cáo tự động — WellNex" };
 
 export default function Page() {
   return (
@@ -18,7 +18,7 @@ export default function Page() {
         <div>
           <h1>Quảng cáo tự động</h1>
           <div className="mut sm">
-            Hệ thống chỉ điều chỉnh ngân sách và ROAS của chiến dịch đang chạy, không tự bật hay tắt chiến dịch. Chiến dịch nào bị chỉnh ngoài ShopOps thì
+            Hệ thống chỉ điều chỉnh ngân sách và ROAS của chiến dịch đang chạy, không tự bật hay tắt chiến dịch. Chiến dịch nào bị chỉnh ngoài WellNex thì
             hệ thống báo cho bạn, tạm ngừng điều chỉnh chiến dịch đó 1 tiếng rồi tự điều chỉnh tiếp.
           </div>
         </div>

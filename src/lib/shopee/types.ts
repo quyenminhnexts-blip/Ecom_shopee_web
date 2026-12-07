@@ -1,5 +1,5 @@
 /**
- * Kiểu dữ liệu chung của ShopOps.
+ * Kiểu dữ liệu chung của WellNex.
  *
  * Mọi nguồn dữ liệu (dữ liệu mẫu, Shopee Open Platform, sau này TikTok Shop)
  * đều phải trả về đúng các kiểu này. Nhờ vậy giao diện và phần tính toán

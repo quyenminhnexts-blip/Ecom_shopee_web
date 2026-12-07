@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# ShopOps — ghi chú cho Claude
+# WellNex — ghi chú cho Claude
 
 - Chủ dự án viết tiếng Việt và không phải lập trình viên: giải thích ngắn, dễ hiểu. Chữ trên giao diện và chú thích code viết tiếng Việt.
 - Phạm vi và tiến độ nằm ở tài liệu dự án "02 Kien thuc du an ShopOps.md" (mục 8). Giao diện tham chiếu: "03 Giao dien thu ShopOps.html".

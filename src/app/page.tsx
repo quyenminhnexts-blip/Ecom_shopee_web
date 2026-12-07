@@ -182,7 +182,7 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
           </div>
 
           <div className="card">
-            <h2>Hiệu quả từ khi dùng ShopOps</h2>
+            <h2>Hiệu quả từ khi dùng WellNex</h2>
             <p style={{ margin: 0 }}>
               Hệ thống bắt đầu tự chỉnh quảng cáo của shop từ {ddmm(addDays(today, -2))}. Sau 3 ngày trọn sẽ có so sánh trước và sau để bạn thấy hiệu
               quả.
@@ -194,7 +194,7 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
         </div>
 
         <div>
-          <div className="card" style={{ borderColor: "var(--acc)" }}>
+          <div className="card dark">
             <h2>Chờ bạn duyệt</h2>
             <p className="sm" style={{ marginTop: -4 }}>
               “Tự động chọn sản phẩm (cấp shop)” sắp hết ngân sách mà ROAS chưa đạt mục tiêu. Hệ thống đề nghị tăng ngân sách.

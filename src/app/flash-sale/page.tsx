@@ -5,7 +5,7 @@ import { flashSaleProps } from "@/lib/flash-sale";
 import { addDays, vnDateKey } from "@/lib/time";
 import { FlashSaleApp } from "./flash-sale-app";
 
-export const metadata = { title: "Flash Sale — ShopOps" };
+export const metadata = { title: "Flash Sale — WellNex" };
 
 export default function Page() {
   return (

@@ -86,12 +86,12 @@ const islandsJs = bundle.outputFiles[0].text.replaceAll("</script", "<\\/script"
 const sections = VIEWS.map(([id]) => `<section class="view" id="v-${id}">${fixLinks(mains[id])}</section>`).join("\n");
 const html = `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ShopOps — bản dùng thử</title>
+<title>WellNex — bản dùng thử</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: bàn làm việc của người chạy shop — gọn, số lớn
-   IDEA: bản chụp của web app ShopOps thật, để chủ shop bấm thử trước khi nối số thật
+   IDEA: bản chụp của web app WellNex thật, để chủ shop bấm thử trước khi nối số thật
    PICTURE: biểu đồ doanh số ngay màn đầu
    COLOUR and TYPE: nền xanh navy sọc dọc kiểu AirLume, xanh tím #4f5cf0, thẻ trắng bo tròn; Be Vietnam Pro
    LAYOUT: menu trái nổi, nội dung tối đa 1240px; điện thoại: menu ngang */

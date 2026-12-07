@@ -4,7 +4,7 @@ import { getShopDataSource } from "@/lib/shopee";
 import { loadGoalsData } from "@/lib/goals-data";
 import { GoalsApp } from "./goals-app";
 
-export const metadata = { title: "Mục tiêu & giá vốn — ShopOps" };
+export const metadata = { title: "Mục tiêu & giá vốn — WellNex" };
 
 export default function Page() {
   return (

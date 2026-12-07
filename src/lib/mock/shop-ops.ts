@@ -25,7 +25,7 @@ export const SHOP_PERFORMANCE: { label: string; value: string; target: string; o
   { label: "Sản phẩm bị khoá/xoá", value: "0", target: "0", ok: true },
 ];
 
-export type LogSource = "Hệ thống tự động" | "Yêu cầu của bạn" | "Đội ngũ hỗ trợ" | "Ngoài ShopOps";
+export type LogSource = "Hệ thống tự động" | "Yêu cầu của bạn" | "Đội ngũ hỗ trợ" | "Ngoài WellNex";
 
 export interface AutoLog {
   time: string;
@@ -39,7 +39,7 @@ export const TODAY_LOG: AutoLog[] = [
   { time: "18:22", action: "Tăng ngân sách", detail: "Tự động chọn sản phẩm (cấp shop): ngân sách 500.000đ → 600.000đ", source: "Hệ thống tự động" },
   { time: "16:05", action: "Đổi ROAS mục tiêu", detail: "Đai bánh chè Mizuno JointStrap – Tăng tốc: ROAS mục tiêu 8 → 9,3 (giờ bán kém)", source: "Hệ thống tự động" },
   { time: "15:14", action: "Đổi ROAS mục tiêu", detail: "Combo bó gối Pickleball – Tìm kiếm: ROAS mục tiêu 10,6 → 9,9", source: "Hệ thống tự động" },
-  { time: "13:40", action: "Tạm ngừng chỉnh", detail: "Combo bó gối Pickleball – Tìm kiếm: ngân sách bị sửa trên Shopee, tạm ngừng chỉnh 1 tiếng", source: "Ngoài ShopOps" },
+  { time: "13:40", action: "Tạm ngừng chỉnh", detail: "Combo bó gối Pickleball – Tìm kiếm: ngân sách bị sửa trên Shopee, tạm ngừng chỉnh 1 tiếng", source: "Ngoài WellNex" },
   { time: "11:02", action: "Đổi ROAS mục tiêu", detail: "Đai bánh chè Mizuno JointStrap – Tăng tốc: ROAS mục tiêu 11,4 → 10,6", source: "Hệ thống tự động" },
   { time: "09:15", action: "Đổi cài đặt", detail: "ROAS mục tiêu cả shop 7 → 8", source: "Yêu cầu của bạn" },
   { time: "02:19", action: "Đổi ROAS mục tiêu", detail: "Tự động chọn sản phẩm (cấp shop): ROAS mục tiêu 13,5 → 16 (giảm chi tiêu ban đêm)", source: "Hệ thống tự động" },

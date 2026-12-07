@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 
-export const metadata = { title: "Kết nối shop — ShopOps" };
+export const metadata = { title: "Kết nối shop — WellNex" };
 
 export default function KetNoiPage() {
   return (

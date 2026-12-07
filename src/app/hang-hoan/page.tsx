@@ -1,7 +1,7 @@
 import { MOCK_RETURNS } from "@/lib/mock/returns";
 import { ReturnsBoard } from "./returns-board";
 
-export const metadata = { title: "Hàng hoàn — ShopOps" };
+export const metadata = { title: "Hàng hoàn — WellNex" };
 
 export default function HangHoanPage() {
   return (

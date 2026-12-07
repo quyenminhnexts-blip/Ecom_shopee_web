@@ -142,7 +142,7 @@ export class MockShopDataSource implements ShopDataSource {
   constructor(private readonly now: () => Date = () => new Date()) {}
 
   async getShopInfo(): Promise<ShopInfo> {
-    return { shopId: "mock-sportcare", name: "SPORTCARE — Thể thao Nhật Bản", source: "mock" };
+    return { shopId: "mock-landtex", name: "Landtex", source: "mock" };
   }
 
   async getOrders(range: TimeRange): Promise<Order[]> {

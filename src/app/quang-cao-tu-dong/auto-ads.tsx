@@ -40,7 +40,7 @@ const KINDS = [
   { v: "sale", l: "Ngày sale (sắp có)", off: true },
 ];
 
-const SOURCES: ("Tất cả" | LogSource)[] = ["Tất cả", "Hệ thống tự động", "Yêu cầu của bạn", "Đội ngũ hỗ trợ", "Ngoài ShopOps"];
+const SOURCES: ("Tất cả" | LogSource)[] = ["Tất cả", "Hệ thống tự động", "Yêu cầu của bạn", "Đội ngũ hỗ trợ", "Ngoài WellNex"];
 
 const hhmm = () => new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -77,7 +77,7 @@ export function AutoAds({ campaigns, roas30, log: initialLog, target: initialTar
   return (
     <>
       {proposal && (
-        <div className="card" style={{ borderColor: "var(--acc)" }}>
+        <div className="card dark">
           <h2>Chờ duyệt: đề nghị tăng ngân sách</h2>
           <p className="sm" style={{ marginTop: -4 }}>
             “{proposal}” đã tiêu gần hết ngân sách ngày nhưng ROAS chưa đạt mục tiêu. Hệ thống không tự tăng trong trường hợp này mà hỏi bạn trước.
@@ -292,7 +292,7 @@ export function AutoAds({ campaigns, roas30, log: initialLog, target: initialTar
             </div>
             <p className="sm mut" style={{ marginBottom: 0 }}>
               Shopee giới hạn số lần sửa ngân sách, ROAS mỗi ngày trên từng sản phẩm quảng cáo, nên hệ thống đếm số lần đã chỉnh và dừng trước khi chạm giới hạn.
-              Chiến dịch bị sửa ngoài ShopOps thì hệ thống tạm ngừng chỉnh 1 tiếng rồi chỉnh tiếp từ số mới.
+              Chiến dịch bị sửa ngoài WellNex thì hệ thống tạm ngừng chỉnh 1 tiếng rồi chỉnh tiếp từ số mới.
             </p>
           </div>
 

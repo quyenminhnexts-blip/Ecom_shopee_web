@@ -165,7 +165,7 @@ function FsList(props: { list: FlashSale[]; setList: (f: (l: FlashSale[]) => Fla
                   </span>
                 </button>
                 <div className="fs-actions">
-                  <span className="tag t-ok">ShopOps</span>
+                  <span className="tag t-ok">WellNex</span>
                   <span className={`tag ${fs.status === "ket-thuc" ? "" : "t-warn"}`}>{STATUS_LABEL[fs.status]}</span>
                   <button className="link" onClick={() => setOpen(open === fs.id ? null : fs.id)}>
                     {open === fs.id ? "Đóng" : "Mở"}
