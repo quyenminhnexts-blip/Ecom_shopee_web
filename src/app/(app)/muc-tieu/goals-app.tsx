@@ -18,12 +18,13 @@ export function GoalsApp({ data }: { data: GoalsData }) {
   const [goals, setGoals] = useState<Record<string, MonthGoal>>({
     [month]: { month, netRevenue: 130_000_000, maxAdCost: 0.2, keepProfit: 0.15 },
     [nextMonth]: { month: nextMonth, netRevenue: 160_000_000, maxAdCost: 0.2, keepProfit: 0.15 },
+    ...data.saved.goals,
   });
   const [costs, setCosts] = useState<Record<string, CostEntry[]>>(
-    Object.fromEntries(data.products.map((p) => [p.name, [{ from: "2026-01", cost: p.cost }]])),
+    Object.fromEntries(data.products.map((p) => [p.name, data.saved.costs[p.name]?.length ? data.saved.costs[p.name] : [{ from: "2026-01", cost: p.cost }]])),
   );
   const [costFrom, setCostFrom] = useState(month);
-  const [modes, setModes] = useState<Record<string, Mode>>(Object.fromEntries(data.products.map((p) => [p.name, "giu-lai" as Mode])));
+  const [modes, setModes] = useState<Record<string, Mode>>(Object.fromEntries(data.products.map((p) => [p.name, data.saved.modes[p.name] ?? ("giu-lai" as Mode)])));
   const [toast, setToast] = useState<string | null>(null);
 
   const g = goals[goalMonth];
@@ -36,9 +37,21 @@ export function GoalsApp({ data }: { data: GoalsData }) {
   const setCost = (name: string, cost: number) =>
     setCosts((all) => ({ ...all, [name]: [...all[name].filter((c) => c.from !== costFrom), { from: costFrom, cost }].sort((a, b) => a.from.localeCompare(b.from)) }));
 
-  const save = (what: string) => {
-    setToast(`Đã lưu ${what}. Bản dùng thử chưa lưu thật, tải lại trang sẽ về số mẫu.`);
+  const say = (msg: string) => {
+    setToast(msg);
     setTimeout(() => setToast(null), 4000);
+  };
+
+  /** Gửi lên máy chủ để lưu vào Supabase. Chưa cấu hình Supabase thì chỉ báo là bản dùng thử. */
+  const save = async (what: string, body: object) => {
+    if (!data.canSave) return say(`Đã lưu ${what}. Bản dùng thử chưa lưu thật, tải lại trang sẽ về số mẫu.`);
+    try {
+      const res = await fetch("/api/muc-tieu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = (await res.json()) as { ok: boolean; error?: string };
+      say(r.ok ? `Đã lưu ${what}.` : `Chưa lưu được: ${r.error ?? "lỗi không rõ"}`);
+    } catch {
+      say("Chưa lưu được: mất kết nối tới máy chủ.");
+    }
   };
 
   return (
@@ -127,7 +140,7 @@ export function GoalsApp({ data }: { data: GoalsData }) {
           </label>
         </div>
         <div className="actions" style={{ marginTop: 12 }}>
-          <button className="btn p" onClick={() => save(`mục tiêu tháng ${monthLabel(goalMonth)}`)}>
+          <button className="btn p" onClick={() => save(`mục tiêu tháng ${monthLabel(goalMonth)}`, { kind: "goal", goal: g })}>
             Lưu mục tiêu
           </button>
         </div>
@@ -231,7 +244,13 @@ export function GoalsApp({ data }: { data: GoalsData }) {
           ROAS sàn là mức thấp nhất hệ thống được hạ khi muốn chiến dịch chạy rộng hơn. ROAS ở đây tính trên doanh thu thuần, không theo số GMV Shopee báo.
         </p>
         <div className="actions">
-          <button className="btn p" onClick={() => save("giá vốn và chế độ")}>
+          <button className="btn p" onClick={() =>
+              save("giá vốn và chế độ", {
+                kind: "costs",
+                costs: Object.entries(costs).flatMap(([name, list]) => list.map((c) => ({ name, from: c.from, cost: c.cost }))),
+                modes,
+              })
+            }>
             Lưu giá vốn
           </button>
         </div>
