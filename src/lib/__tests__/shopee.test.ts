@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { MockShopDataSource } from "../shopee/mock-source";
-import { buildAuthUrl, signRequest } from "../shopee/open-platform";
+import { buildAuthUrl, exchangeCodeForToken, ShopeeOpenPlatformSource, signRequest } from "../shopee/open-platform";
 import { parseRange, toTimeRange } from "../range";
 import { vnStartOfDay } from "../time";
 
@@ -52,5 +52,73 @@ describe("parseRange", () => {
   it("tuỳ chọn: đảo ngày nếu nhập ngược, không vượt quá hôm nay", () => {
     const r = parseRange({ tu: "2026-12-20", den: "2026-12-01" }, now);
     expect([r.fromKey, r.toKey]).toEqual(["2026-12-01", "2026-12-06"]);
+  });
+});
+
+describe("ShopeeOpenPlatformSource", () => {
+  function fakeFetch(handler: (path: string, q: URLSearchParams) => unknown) {
+    const calls: string[] = [];
+    const f = (async (input: string | URL | Request) => {
+      const u = new URL(String(input));
+      calls.push(u.pathname);
+      return new Response(JSON.stringify({ response: handler(u.pathname, u.searchParams) }), { status: 200 });
+    }) as typeof fetch;
+    return { f, calls };
+  }
+  const base = { partnerId: 1, partnerKey: "k", shopId: 2, accessToken: "t", host: "https://x" };
+
+  it("lấy đơn: chia khoảng 15 ngày, qua các trang, rồi lấy chi tiết", async () => {
+    const { f, calls } = fakeFetch((path, q) => {
+      if (path.endsWith("get_order_list")) {
+        const more = q.get("cursor") === "";
+        return { more, next_cursor: more ? "c2" : "", order_list: [{ order_sn: more ? "A" : "B" }] };
+      }
+      return {
+        order_list: String(q.get("order_sn_list")).split(",").map((sn) => ({
+          order_sn: sn, create_time: 1_700_000_000, order_status: "COMPLETED", total_amount: 250000.4, buyer_user_id: 9,
+          recipient_address: { state: "Hà Nội" }, item_list: [{ item_name: "Gối", model_quantity_purchased: 2, model_discounted_price: 125000 }],
+        })),
+      };
+    });
+    const src = new ShopeeOpenPlatformSource({ ...base, fetchImpl: f });
+    const from = new Date("2026-11-01T00:00:00Z");
+    const orders = await src.getOrders({ from, to: new Date(from.getTime() + 20 * 86_400_000) });
+    expect(calls.filter((p) => p.endsWith("get_order_list"))).toHaveLength(4); // 2 khoảng × 2 trang
+    expect(orders).toHaveLength(2);
+    expect(orders[0]).toMatchObject({ orderSn: "A", totalAmount: 250000, province: "Hà Nội", buyerId: "9", status: "COMPLETED", returned: false });
+    expect(orders[0].items[0]).toEqual({ name: "Gối", quantity: 2, price: 125000 });
+  });
+
+  it("quảng cáo: đổi ngày DD-MM-YYYY, lấy dư 1 ngày khi chỉ hỏi 1 ngày rồi lọc", async () => {
+    const seen: URLSearchParams[] = [];
+    const { f } = fakeFetch((path, q) => {
+      if (path.endsWith("get_product_level_campaign_id_list")) return { has_next_page: false, campaign_list: [{ campaign_id: 7 }] };
+      seen.push(q);
+      return [{ campaign_list: [{ campaign_id: 7, ad_name: "QC", metrics_list: [
+        { date: "01-12-2026", impression: 1, clicks: 1, expense: 10, broad_gmv: 100, broad_order: 1 },
+        { date: "02-12-2026", impression: 5, clicks: 2, expense: 20.6, broad_gmv: 200, broad_order: 2 },
+      ] }] }];
+    });
+    const src = new ShopeeOpenPlatformSource({ ...base, fetchImpl: f });
+    const r = toTimeRange("2026-12-02", "2026-12-02");
+    const ads = await src.getAdDailyPerformance(r);
+    expect(seen[0].get("start_date")).toBe("01-12-2026");
+    expect(seen[0].get("end_date")).toBe("02-12-2026");
+    expect(ads).toEqual([{ campaignId: "7", campaignName: "QC", date: "2026-12-02", impressions: 5, clicks: 2, expense: 21, gmv: 200, orders: 2, dailyBudget: null }]);
+  });
+
+  it("đổi mã uỷ quyền lấy token bằng POST có chữ ký", async () => {
+    let seenUrl = "", seenBody = "";
+    const f = (async (input: string | URL | Request, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenBody = String(init?.body);
+      return new Response(JSON.stringify({ access_token: "a", refresh_token: "r", expire_in: 14400 }), { status: 200 });
+    }) as typeof fetch;
+    const now = new Date(1_700_000_000_000);
+    const t = await exchangeCodeForToken({ partnerId: 1, partnerKey: "k", host: "https://x", fetchImpl: f }, "code1", 2, now);
+    expect(seenUrl).toContain("/api/v2/auth/token/get?");
+    expect(new URL(seenUrl).searchParams.get("sign")).toBe(signRequest("k", [1, "/api/v2/auth/token/get", 1_700_000_000]));
+    expect(JSON.parse(seenBody)).toEqual({ partner_id: 1, code: "code1", shop_id: 2 });
+    expect(t.expiresAt.getTime()).toBe(now.getTime() + 14_400_000);
   });
 });
