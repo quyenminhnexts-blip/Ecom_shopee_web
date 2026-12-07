@@ -3,13 +3,13 @@
  * (hàng hoàn, quảng cáo tự động, flash sale) vào trang tĩnh, với dữ liệu mẫu.
  */
 import { createRoot } from "react-dom/client";
-import { ReturnsBoard } from "@/app/hang-hoan/returns-board";
-import { ProfitPanel } from "@/app/phan-tich/profit-panel";
+import { ReturnsBoard } from "@/app/(app)/hang-hoan/returns-board";
+import { ProfitPanel } from "@/app/(app)/phan-tich/profit-panel";
 import { Bell } from "@/components/bell";
 import { NOTICES } from "@/lib/mock/notifications";
-import { GoalsApp } from "@/app/muc-tieu/goals-app";
-import { AutoAds } from "@/app/quang-cao-tu-dong/auto-ads";
-import { FlashSaleApp } from "@/app/flash-sale/flash-sale-app";
+import { GoalsApp } from "@/app/(app)/muc-tieu/goals-app";
+import { AutoAds } from "@/app/(app)/quang-cao-tu-dong/auto-ads";
+import { FlashSaleApp } from "@/app/(app)/flash-sale/flash-sale-app";
 import { MOCK_RETURNS } from "@/lib/mock/returns";
 import { CATALOG } from "@/lib/mock/catalog";
 import { flashSaleProps } from "@/lib/flash-sale";
