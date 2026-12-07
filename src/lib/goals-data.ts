@@ -18,14 +18,24 @@ export async function loadGoalsData(src: ShopDataSource, now: Date) {
   const mt = computeMetrics(orders, ads);
   // Có Supabase thì đọc số đã lưu; chưa có thì dùng số mẫu và nút Lưu chỉ báo là bản dùng thử.
   const db = getSupabaseAdmin();
-  const saved: SavedGoals = db ? await loadSaved(db, (await src.getShopInfo()).shopId) : { goals: {}, costs: {}, modes: {} };
+  // Đọc lỗi (Supabase sai khoá, thiếu quyền…) thì vẫn mở được màn bằng số mẫu và báo là chưa lưu được.
+  let saved: SavedGoals = { goals: {}, costs: {}, modes: {} };
+  let canSave = !!db;
+  if (db) {
+    try {
+      saved = await loadSaved(db, (await src.getShopInfo()).shopId);
+    } catch (e) {
+      console.error("Không đọc được mục tiêu/giá vốn đã lưu:", e);
+      canSave = false;
+    }
+  }
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   return {
     month,
     nextMonth: next,
     dayOfMonth: Number(today.slice(8, 10)),
     daysInMonth,
-    canSave: !!db,
+    canSave,
     saved,
     done: { netRevenue: mt.netRevenue, adSpend: mt.adSpend },
     // Khi nối Shopee: giá bán lấy từ API sản phẩm, giá vốn từ bảng chủ shop nhập (Supabase).
