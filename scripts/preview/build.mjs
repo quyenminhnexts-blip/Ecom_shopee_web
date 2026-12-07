@@ -93,8 +93,8 @@ const html = `<!DOCTYPE html>
 /* VOICE: bàn làm việc của người chạy shop — gọn, số lớn
    IDEA: bản chụp của web app ShopOps thật, để chủ shop bấm thử trước khi nối số thật
    PICTURE: biểu đồ doanh số ngay màn đầu
-   COLOUR and TYPE: nền trắng ngà, cam Shopee #ee4d2d; Be Vietnam Pro
-   LAYOUT: menu trái, nội dung tối đa 1240px; điện thoại: menu ngang */
+   COLOUR and TYPE: nền xanh navy sọc dọc kiểu AirLume, xanh tím #4f5cf0, thẻ trắng bo tròn; Be Vietnam Pro
+   LAYOUT: menu trái nổi, nội dung tối đa 1240px; điện thoại: menu ngang */
 :root{--font-be-vietnam:"Be Vietnam Pro"}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 ${css}

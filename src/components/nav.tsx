@@ -1,10 +1,14 @@
 import { getShopDataSource } from "@/lib/shopee";
+import { NOTICES } from "@/lib/mock/notifications";
 import { NavLinks } from "./nav-links";
 
 /** Menu trái: tên shop, trạng thái kết nối và các màn hình. */
 export async function Nav() {
   const shop = await getShopDataSource().getShopInfo().catch(() => null);
   const live = shop?.source === "shopee";
+  // Số việc đang chờ trên từng mục menu: đếm từ thông báo "Gấp" trỏ tới mục đó.
+  const badges: Record<string, number> = {};
+  for (const n of NOTICES) if (n.level === "Gấp") badges[n.href] = (badges[n.href] ?? 0) + 1;
   return (
     <nav className="nav" aria-label="Menu chính">
       <div className="brand">
@@ -20,7 +24,7 @@ export async function Nav() {
           </div>
         </div>
       </div>
-      <NavLinks />
+      <NavLinks badges={badges} />
     </nav>
   );
 }

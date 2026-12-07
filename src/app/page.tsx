@@ -65,15 +65,21 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
           Đang dùng <b>dữ liệu mẫu</b>. Số thật sẽ hiện khi nối được Shopee.
         </div>
       )}
-      <div className="top">
-        <div>
-          <h1>{data.shop.name}</h1>
-          <div className="mut sm">
-            {range.label} · so với {range.days.length === 1 ? "ngày trước (cùng giờ)" : `${range.days.length} ngày trước đó`} · cập nhật {formatVnTime(now)}
+      <section className="hero">
+        <div className="top">
+          <div>
+            {m.roasGmv != null && (
+              <span className={Math.round(m.roasGmv * 10) / 10 >= SHOP_ROAS_TARGET ? "hero-pill" : "hero-pill warn"}>
+                <i /> {Math.round(m.roasGmv * 10) / 10 >= SHOP_ROAS_TARGET ? "ROAS đạt mục tiêu" : "ROAS dưới mục tiêu"} {SHOP_ROAS_TARGET}
+              </span>
+            )}
+            <h1>{data.shop.name}</h1>
+            <div className="mut sm">
+              {range.label} · so với {range.days.length === 1 ? "ngày trước (cùng giờ)" : `${range.days.length} ngày trước đó`} · cập nhật {formatVnTime(now)}
+            </div>
           </div>
+          <RangePicker range={range} />
         </div>
-        <RangePicker range={range} />
-      </div>
 
       <div className="kpis">
         <Kpi label="Doanh số (GMV)" value={money(m.grossSales)} sub={`${m.orderCount} đơn`} d={change(m.grossSales, p.grossSales)} />
@@ -89,6 +95,7 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
         <Kpi label="ROAS theo GMV Shopee" value={roas(m.roasGmv)} sub={`mục tiêu ${SHOP_ROAS_TARGET}`} d={change(m.roasGmv, p.roasGmv)} />
         <Kpi label="ROAS theo DT thuần" value={roas(m.roasNet)} sub={`kỳ trước ${roas(p.roasNet)}`} d={change(m.roasNet, p.roasNet)} />
       </div>
+      </section>
 
       <div className="side">
         <div>
