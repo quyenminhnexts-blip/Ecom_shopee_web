@@ -10,16 +10,16 @@ import { eachDay, vnDateKey, vnStartOfDay } from "../time";
  */
 
 export const PRODUCTS = [
-  { name: "Combo 02 Bó gối Pickleball ZenK Đen", price: 1_240_000 },
-  { name: "Đai bảo vệ xương bánh chè Mizuno JointStrap", price: 455_000 },
-  { name: "Bó đầu gối Mizuno ZenK thoáng khí", price: 430_000 },
-  { name: "Combo 02 Bó gối nữ Mizuno ZenK trắng", price: 1_550_000 },
+  { name: "Bộ chăn ga gối Tencel lụa 4 món Landtex", price: 1_240_000 },
+  { name: "Ruột gối cao su non Landtex", price: 528_000 },
+  { name: "Ga chun chống thấm cotton Landtex", price: 539_000 },
+  { name: "Chăn lông vũ nhân tạo 4 mùa Landtex", price: 1_550_000 },
 ];
 
 export const CAMPAIGNS = [
-  { id: "c-1001", name: "Đai bánh chè Mizuno JointStrap – Tăng tốc", budget: 422_000, roas: 11 },
+  { id: "c-1001", name: "Ruột gối cao su non – Tăng tốc", budget: 422_000, roas: 11 },
   { id: "c-1002", name: "Tự động chọn sản phẩm (cấp shop)", budget: 500_000, roas: 5.5 },
-  { id: "c-1003", name: "Combo bó gối Pickleball – Tìm kiếm", budget: 300_000, roas: 7.5 },
+  { id: "c-1003", name: "Bộ chăn ga gối Tencel – Tìm kiếm", budget: 300_000, roas: 7.5 },
 ];
 
 const CANCEL_REASONS = [
