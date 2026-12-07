@@ -3,7 +3,7 @@ import { connection } from "next/server";
 
 export const metadata = { title: "Kết nối shop — WellNex" };
 
-export default function KetNoiPage() {
+export default function KetNoiPage({ searchParams }: { searchParams: Promise<{ ok?: string; loi?: string }> }) {
   return (
     <>
       <div className="top">
@@ -12,6 +12,9 @@ export default function KetNoiPage() {
           <div className="mut sm">Lấy số liệu qua Shopee Open Platform: app chính thức, chủ shop bấm uỷ quyền, không cần đưa mật khẩu.</div>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <Result searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<div className="card mut">Đang kiểm tra cấu hình…</div>}>
         <Status />
       </Suspense>
@@ -70,5 +73,15 @@ async function Status() {
         ))}
       </div>
     </div>
+  );
+}
+
+async function Result({ searchParams }: { searchParams: Promise<{ ok?: string; loi?: string }> }) {
+  const q = await searchParams;
+  return (
+    <>
+      {q.ok && <div className="card"><span className="tag t-ok">Đã uỷ quyền thành công</span> WellNex đã nhận quyền đọc số liệu shop.</div>}
+      {q.loi && <div className="card"><span className="tag t-warn">Chưa uỷ quyền được</span> Kiểm tra Partner ID/Key và Supabase rồi bấm uỷ quyền lại.</div>}
+    </>
   );
 }
