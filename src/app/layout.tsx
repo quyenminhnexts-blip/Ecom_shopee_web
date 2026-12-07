@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
-import { Suspense } from "react";
-import { Nav } from "@/components/nav";
 import "./globals.css";
 
 const font = Be_Vietnam_Pro({
@@ -19,14 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className={font.variable}>
-      <body>
-        <div className="app">
-          <Suspense fallback={<nav className="nav" />}>
-            <Nav />
-          </Suspense>
-          <main>{children}</main>
-        </div>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -28,6 +28,13 @@ export async function Nav() {
           </div>
         </div>
         <TopBar />
+        {process.env.APP_PASSWORD && (
+          <form method="post" action="/api/dang-xuat">
+            <button className="btn" type="submit">
+              Đăng xuất
+            </button>
+          </form>
+        )}
       </div>
     </nav>
   );
