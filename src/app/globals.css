@@ -52,20 +52,28 @@ button, select, input { font: inherit; color: inherit; }
 .brand { font-weight: 700; font-size: 20px; letter-spacing: -0.02em; color: #fff; display: flex; align-items: center; }
 .brand::before { content: ""; margin-right: 9px; width: 24px; height: 24px; border-radius: 50% 50% 50% 8px; background: var(--lime); flex: none; }
 .brand b { color: var(--lime); }
-.pills { display: flex; gap: 2px; background: #ffffff14; border-radius: 999px; padding: 4px; margin-inline: auto; }
+.pills { min-width: 0; display: flex; gap: 2px; background: #ffffff14; border-radius: 999px; padding: 4px; margin-inline: auto; }
 .pills a { flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border-radius: 999px; color: #ffffffcc; text-decoration: none; font-size: 14.5px; font-weight: 500; white-space: nowrap; }
 .pills a:hover { color: #fff; background: #ffffff14; }
 .pills a.on { background: var(--lime); color: var(--teal); font-weight: 600; }
 .pills .nb { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ff7a45; color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; }
 .pills a.on .nb { background: var(--teal); color: var(--lime); }
-.navright { display: flex; align-items: center; gap: 8px; }
-.shopbox { display: flex; gap: 8px; align-items: center; padding: 4px 14px 4px 4px; border-radius: 999px; background: #ffffff14; font-size: 13.5px; }
+.navright { display: flex; align-items: center; gap: 8px; flex: none; }
+.navright > * { flex: none; }
+.navright .btn { background: #ffffff14; color: #fff; border-color: transparent; min-height: 36px; padding: 0 12px; white-space: nowrap; font-size: 13.5px; }
+.shopbox { white-space: nowrap; display: flex; gap: 8px; align-items: center; padding: 4px 14px 4px 4px; border-radius: 999px; background: #ffffff14; font-size: 13.5px; }
 .shopbox .mut { color: #ffffffa6; font-size: 12px; line-height: 1.2; }
 .shopbox b { line-height: 1.2; display: block; }
 .av { width: 32px; height: 32px; border-radius: 50%; background: var(--lime); color: var(--teal); display: grid; place-items: center; font-weight: 700; flex: none; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 5px; }
 .dot.live { background: var(--ok); }
 main { padding: 14px 4px 56px; width: 100%; }
+/* Thanh menu rộng tối đa 1248px nên không đủ chỗ cho ô giờ cập nhật (giờ đã có ở đầu trang Tổng quan). */
+.nav .pill { display: none; }
+@media (max-width: 1400px) {
+  .pills a { padding: 0 10px; font-size: 14px; }
+  .nav { gap: 8px; }
+}
 @media (max-width: 1150px) {
   .nav { flex-wrap: wrap; border-radius: 28px; padding: 10px 12px 10px 18px; }
   .pills { order: 3; width: 100%; margin: 0; overflow-x: auto; }
