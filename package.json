@@ -12,6 +12,7 @@
     "preview:build": "node scripts/preview/build.mjs",
     "robot": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/main.ts",
     "robot:dang-nhap": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/dang-nhap-tay.ts",
+    "robot:hoc-don": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/hoc-chi-tiet-don.ts",
     "robot:thu": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/thu-doc.ts"
   },
   "dependencies": {
