@@ -69,6 +69,7 @@ export function mapStatus(raw: unknown): OrderStatus | null {
     [/to_return|return|refund|trả hàng|hoàn/, "TO_RETURN"],
     [/in_cancel|cancel_request/, "IN_CANCEL"],
     [/cancel|huỷ|hủy/, "CANCELLED"],
+    [/đvvc|giao cho đơn vị|giao cho dvvc/, "SHIPPED"], // "Đã giao cho ĐVVC" = đang trên đường, chưa hoàn thành
     [/complete|hoàn thành|delivered|đã giao|nhận được hàng|đã nhận/, "COMPLETED"],
     [/to_confirm|confirm_receive/, "TO_CONFIRM_RECEIVE"],
     [/ship|shipping|đang giao|vận chuyển/, "SHIPPED"],
@@ -123,8 +124,10 @@ export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
       const status = mapStatus(statusRaw);
       if (status === null) unknown.add(String(statusRaw));
 
-      const createdAt = findCreateTime(card) ?? dateFromOrderSn(sn);
+      let createdAt = findCreateTime(card) ?? dateFromOrderSn(sn);
       if (!createdAt) withoutTime++;
+      // Giờ tạm 12:00 của đơn hôm nay có thể rơi vào tương lai và bị bỏ khi ghi: kéo về hiện tại.
+      if (createdAt && createdAt > now) createdAt = now;
 
       seen.set(sn, {
         orderSn: sn,

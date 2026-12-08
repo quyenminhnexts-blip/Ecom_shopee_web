@@ -66,3 +66,10 @@ describe("ngày từ mã đơn", () => {
     expect(dateFromOrderSn("261340XYZ")).toBeUndefined();
   });
 });
+
+describe("mapStatus đã giao cho ĐVVC", () => {
+  it("không tính là hoàn thành", () => {
+    expect(mapStatus("Đã giao cho ĐVVC")).toBe("SHIPPED");
+    expect(mapStatus("Đã giao")).toBe("COMPLETED");
+  });
+});
