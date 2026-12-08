@@ -34,6 +34,11 @@ export async function syncShop(source: ShopDataSource, db: SupabaseClient, days 
           status: o.status,
           total_amount: o.totalAmount,
           returned: o.returned,
+          items: o.items,
+          cancel_reason: o.cancelReason ?? null,
+          province: o.province ?? null,
+          buyer_id: o.buyerId ?? null,
+          channel: o.channel ?? null,
           synced_at: now.toISOString(),
         })),
       );
