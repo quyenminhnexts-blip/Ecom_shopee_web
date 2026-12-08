@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "preview:build": "node scripts/preview/build.mjs"
+    "preview:build": "node scripts/preview/build.mjs",
+    "robot": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/main.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -25,6 +26,8 @@
     "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "playwright": "^1.63.0",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

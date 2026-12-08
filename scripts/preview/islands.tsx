@@ -10,6 +10,7 @@ import { NOTICES } from "@/lib/mock/notifications";
 import { GoalsApp } from "@/app/(app)/muc-tieu/goals-app";
 import { AutoAds } from "@/app/(app)/quang-cao-tu-dong/auto-ads";
 import { FlashSaleApp } from "@/app/(app)/flash-sale/flash-sale-app";
+import { ShopeeLoginPanel } from "@/app/(app)/ket-noi/shopee-login-panel";
 import { MOCK_RETURNS } from "@/lib/mock/returns";
 import { CATALOG } from "@/lib/mock/catalog";
 import { flashSaleProps } from "@/lib/flash-sale";
@@ -26,6 +27,8 @@ async function mount() {
     goals: (el) => <GoalsApp {...JSON.parse(el.dataset.props ?? "{}")} />,
     returns: () => <ReturnsBoard initial={MOCK_RETURNS} />,
     "auto-ads": () => <AutoAds campaigns={ads.campaigns} roas30={ads.roas30} log={ads.log} target={ads.target} />,
+    // Bản dùng thử luôn ở chế độ giả lập robot.
+    "shopee-login": (el) => <ShopeeLoginPanel initial={JSON.parse(el.dataset.props ?? "{}").initial} live={false} />,
     "flash-sale": () => {
       const p = flashSaleProps(CATALOG, vnDateKey(now), addDays);
       return <FlashSaleApp catalog={p.catalog} days={p.days} initial={p.initial} />;
