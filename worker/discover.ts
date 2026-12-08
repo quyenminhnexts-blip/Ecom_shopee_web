@@ -21,7 +21,7 @@ export interface Captured {
 
 /** Thay mọi giá trị bằng tên kiểu, mảng chỉ giữ phần tử đầu. */
 export function shapeOf(v: unknown, depth = 0): unknown {
-  if (depth > 8) return "…";
+  if (depth > 14) return "…";
   if (Array.isArray(v)) return v.length ? [shapeOf(v[0], depth + 1)] : [];
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shapeOf(x, depth + 1)]));
   return v === null ? "null" : typeof v;
