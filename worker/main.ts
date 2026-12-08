@@ -81,9 +81,12 @@ async function handle(outcome: LoginOutcome) {
     await robotSetStatus(db!, "cho_email");
     log("Shopee đòi xác nhận qua email/app");
   } else {
+    // Chụp màn hình trước khi đóng trình duyệt, để biết Shopee đang hiện gì (ảnh chỉ nằm trên máy robot).
+    const shot = page ? await snapshot(page, "that-bai") : null;
+    log("Địa chỉ trang lúc thất bại:", page?.url() ?? "(không có)");
     await robotLostConnection(db!, outcome.note);
     await closeBrowser();
-    log("Không đăng nhập được:", outcome.note);
+    log("Không đăng nhập được:", outcome.note, shot ? `Ảnh: ${shot}` : "");
   }
 }
 
