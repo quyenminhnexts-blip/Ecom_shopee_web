@@ -42,9 +42,10 @@ export function findShop(bodies: unknown[]): { id: string; name: string } | null
   return null;
 }
 
-export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[] }> {
+export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[]; responses: { path: string; body: unknown }[] }> {
   const captured: Captured[] = [];
   const bodies: unknown[] = [];
+  const responses: { path: string; body: unknown }[] = [];
   const page = await ctx.newPage();
   let current = "";
   const onResponse = async (res: Response) => {
@@ -53,6 +54,7 @@ export async function discover(ctx: BrowserContext): Promise<{ captured: Capture
     try {
       const body = await res.json();
       bodies.push(body);
+      responses.push({ path: url.pathname, body });
       captured.push({ page: current, path: url.pathname, shape: shapeOf(body) });
     } catch {
       /* bỏ qua phản hồi không đọc được */
@@ -70,5 +72,5 @@ export async function discover(ctx: BrowserContext): Promise<{ captured: Capture
     page.off("response", onResponse);
     await page.close();
   }
-  return { captured, bodies };
+  return { captured, bodies, responses };
 }

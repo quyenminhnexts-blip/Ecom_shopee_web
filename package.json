@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "preview:build": "node scripts/preview/build.mjs",
     "robot": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/main.ts",
-    "robot:dang-nhap": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/dang-nhap-tay.ts"
+    "robot:dang-nhap": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/dang-nhap-tay.ts",
+    "robot:thu": "node --env-file-if-exists=.env --conditions=react-server --import tsx worker/thu-doc.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
