@@ -44,10 +44,16 @@ export async function accountInfo(page: Page): Promise<Record<string, unknown> |
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   const res = await waiting;
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+  if (isBlockedUrl(page.url())) return null;
   if (!res) return null;
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
   const data = (body as { code?: number } | null)?.code === 0 || (body as { code?: number } | null)?.code === undefined ? body?.data : undefined;
   return data && typeof data === "object" && Object.keys(data).length > 0 ? (data as Record<string, unknown>) : null;
+}
+
+/** Shopee chặn vì nghi trình duyệt tự động: đẩy sang trang "xác minh lưu lượng" (shopee.vn/verify/traffic/...). */
+export function isBlockedUrl(url: string): boolean {
+  return /\/verify\/traffic/.test(url);
 }
 
 export async function isLoggedIn(page: Page): Promise<boolean> {

@@ -20,7 +20,7 @@ import {
   robotSynced,
   type RobotJob,
 } from "@/lib/shopee-login/store";
-import { accountInfo, enterOtp, isLoggedIn, login, newContext, saveState, snapshot, waitForOutcome, type LoginOutcome } from "./seller-centre";
+import { accountInfo, enterOtp, isBlockedUrl, isLoggedIn, login, newContext, saveState, snapshot, waitForOutcome, type LoginOutcome } from "./seller-centre";
 import { discover, findShop } from "./discover";
 
 const TICK_MS = 5_000;
@@ -40,13 +40,14 @@ let ctx: BrowserContext | null = null;
 let page: Page | null = null;
 let nextSyncAt = 0;
 let confirmSince = 0;
-let lastReloginAt = 0;
 
 const log = (...a: unknown[]) => console.log(new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }), ...a);
 
 async function openBrowser(session: string | null) {
   await closeBrowser();
-  browser = await chromium.launch({ headless: true });
+  // Mặc định MỞ CỬA SỔ: chế độ chạy ẩn mang dấu "HeadlessChrome" nên Shopee nhận ra là robot và chặn.
+  // Trên máy chủ không có màn hình thì chạy bằng xvfb-run, không đặt ROBOT_AN_CUA_SO.
+  browser = await chromium.launch({ headless: process.env.ROBOT_AN_CUA_SO === "1" });
   ctx = await newContext(browser, session ?? undefined);
   page = await ctx.newPage();
 }
@@ -129,15 +130,17 @@ async function tick() {
       if (!job.syncRequested && Date.now() < nextSyncAt) return;
       if (!page) await openBrowser(job.session);
       if (!(await isLoggedIn(page!))) {
-        // Phiên hết hạn: chỉ tự đăng nhập lại tối đa 1 lần mỗi 6 giờ, để Shopee không thấy đăng nhập dồn dập.
-        if (Date.now() - lastReloginAt < 6 * 3_600_000) {
-          await closeBrowser();
-          return robotLostConnection(db!, "Phiên Shopee hết hạn nhiều lần liên tiếp. Anh bấm Kết nối lại khi rảnh để nhập lại.");
-        }
-        lastReloginAt = Date.now();
-        log("Phiên hết hạn, đăng nhập lại");
-        await robotSetStatus(db!, "dang_dang_nhap");
-        return handle(await login(page!, job.username, job.password));
+        const blocked = isBlockedUrl(page!.url());
+        const shot = await snapshot(page!, "mat-phien");
+        await closeBrowser();
+        log("Không còn phiên đăng nhập hợp lệ", blocked ? "(Shopee nghi là robot)" : "", `Ảnh: ${shot}`);
+        // Không tự đăng nhập lại bằng mật khẩu: dễ bị Shopee nghi và có thể vào nhầm shop. Chủ shop đăng nhập lại bằng cửa sổ robot.
+        return robotLostConnection(
+          db!,
+          blocked
+            ? "Shopee nghi ngờ trình duyệt tự động và yêu cầu xác minh. Robot đã dừng, không tự đăng nhập lại. Anh đăng nhập lại bằng cửa sổ robot (npm run robot:dang-nhap)."
+            : "Phiên đăng nhập Shopee đã hết hạn. Anh đăng nhập lại bằng cửa sổ robot (npm run robot:dang-nhap).",
+        );
       }
       await pullData();
       await robotSaveSession(db!, key!, await saveState(ctx!));
