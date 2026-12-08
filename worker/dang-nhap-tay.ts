@@ -28,9 +28,9 @@ async function main() {
   const until = Date.now() + WAIT_MS;
   let account: Record<string, unknown> | null = null;
   while (Date.now() < until && !account) {
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, 8000));
     if (page.isClosed()) break;
-    // Chỉ kiểm tra khi trang đã về Kênh Người Bán, để không làm gián đoạn lúc anh đang gõ.
+    // Chỉ kiểm tra khi trang đã về Kênh Người Bán, để không làm gián đoạn lúc anh đang gõ. Mỗi lần kiểm tra mở lại trang chủ nên thử thưa hơn (8 giây).
     if (page.url().startsWith(BASE) && !/signin|login|verify|accounts\.shopee/.test(page.url())) account = await accountInfo(page).catch(() => null);
   }
 

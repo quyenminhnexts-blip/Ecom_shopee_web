@@ -36,12 +36,17 @@ export async function saveState(ctx: BrowserContext): Promise<string> {
  * Trả về dữ liệu tài khoản (chỉ giữ trong bộ nhớ để tìm mã shop), hoặc null nếu chưa đăng nhập.
  */
 export async function accountInfo(page: Page): Promise<Record<string, unknown> | null> {
-  if (!page.url().startsWith(BASE)) await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
-  const res = await page
-    .evaluate(() => fetch("/api/v4/account/basic/get_account_info", { credentials: "include" }).then((r) => r.json()))
+  // Không tự gọi API: Shopee gắn thêm mã chống robot vào các lệnh gọi của chính trang web, tự gọi sẽ bị từ chối dù đã đăng nhập.
+  // Thay vào đó mở lại trang chủ và đọc đúng phản hồi mà trang web tự gọi.
+  const waiting = page
+    .waitForResponse((r) => r.url().includes("/api/v4/account/basic/get_account_info"), { timeout: 25_000 })
     .catch(() => null);
-  const data = (res as { data?: unknown } | null)?.data;
+  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+  const res = await waiting;
+  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+  if (!res) return null;
+  const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
+  const data = body?.data;
   return data && typeof data === "object" && Object.keys(data).length > 0 ? (data as Record<string, unknown>) : null;
 }
 
