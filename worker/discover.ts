@@ -42,6 +42,20 @@ export function findShop(bodies: unknown[]): { id: string; name: string } | null
   return null;
 }
 
+/** Số trang đơn hàng tối đa robot lật mỗi lần (mỗi trang ~40 đơn). */
+const MAX_ORDER_PAGES = Number(process.env.ROBOT_SO_TRANG_DON ?? 5);
+
+/** Lật sang trang kế tiếp của danh sách đơn như người bấm nút "›"; hết trang thì dừng. */
+async function nextPages(page: import("playwright").Page, times: number) {
+  for (let i = 0; i < times; i++) {
+    const next = page.locator("button.eds-pager__button-next, .eds-pager__button-next").first();
+    if ((await next.count()) === 0 || (await next.isDisabled().catch(() => true))) return;
+    await next.click().catch(() => {});
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+  }
+}
+
 export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[]; responses: { path: string; body: unknown }[] }> {
   const captured: Captured[] = [];
   const bodies: unknown[] = [];
@@ -67,6 +81,7 @@ export async function discover(ctx: BrowserContext): Promise<{ captured: Capture
       await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
       await new Promise((r) => setTimeout(r, 3000 + Math.random() * 3000));
+      if (p === "/portal/sale/order") await nextPages(page, MAX_ORDER_PAGES - 1);
     }
   } finally {
     page.off("response", onResponse);
