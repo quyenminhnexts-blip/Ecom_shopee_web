@@ -41,7 +41,7 @@ async function main() {
   }
 
   const { bodies } = await discover(ctx);
-  await robotSaveSession(db, key, await saveState(ctx), findShop([account, ...bodies]) ?? undefined);
+  await robotSaveSession(db!, key!, await saveState(ctx), findShop([account, ...bodies]) ?? undefined);
   console.log("Đã đăng nhập và lưu phiên. Có thể đóng cửa sổ này; chạy `npm run robot` để robot lấy số.");
   await browser.close();
 }
