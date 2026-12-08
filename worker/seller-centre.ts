@@ -59,6 +59,11 @@ export async function snapshot(page: Page, name: string): Promise<string> {
   return file.pathname;
 }
 
+/** Địa chỉ trang đăng nhập/xác minh của Shopee. Shopee đã chuyển sang accounts.shopee.vn/seller/login nên nhận cả địa chỉ cũ lẫn mới. */
+export function isSigninUrl(url: string): boolean {
+  return /accounts\.shopee\.vn|\/account\/(signin|login|verify)|\/seller\/login/.test(url);
+}
+
 const pause = (min: number, max: number) => new Promise((r) => setTimeout(r, min + Math.random() * (max - min)));
 
 /** Gõ từng chữ như người thật, không dán một lần. */
@@ -72,7 +77,7 @@ async function typeSlow(page: Page, selector: string, text: string) {
 export async function login(page: Page, username: string, password: string): Promise<LoginOutcome> {
   await page.goto(SIGNIN, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
-  if (!page.url().includes("/account/signin")) return { kind: "ok" };
+  if (!isSigninUrl(page.url())) return { kind: "ok" };
 
   const userInput = 'input[name="loginKey"], input[autocomplete="username"], form input[type="text"]';
   const passInput = 'input[name="password"], input[type="password"]';
@@ -93,7 +98,7 @@ export async function waitForOutcome(page: Page, timeoutMs: number): Promise<Log
   while (Date.now() < until) {
     await pause(1500, 2000);
     const url = page.url();
-    if (url.startsWith(BASE) && !/\/account\/(signin|verify|login)/.test(url)) return { kind: "ok" };
+    if (url.startsWith(BASE) && !isSigninUrl(url)) return { kind: "ok" };
     const text = (await page.locator("body").innerText().catch(() => "")).toLowerCase();
     const r = readScreen(text, await hasOtpInput(page));
     if (r) return r;
