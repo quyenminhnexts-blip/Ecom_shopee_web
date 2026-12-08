@@ -39,14 +39,14 @@ export async function accountInfo(page: Page): Promise<Record<string, unknown> |
   // Không tự gọi API: Shopee gắn thêm mã chống robot vào các lệnh gọi của chính trang web, tự gọi sẽ bị từ chối dù đã đăng nhập.
   // Thay vào đó mở lại trang chủ và đọc đúng phản hồi mà trang web tự gọi.
   const waiting = page
-    .waitForResponse((r) => r.url().includes("/api/v4/account/basic/get_account_info"), { timeout: 25_000 })
+    .waitForResponse((r) => r.url().includes("/api/selleraccount/shop_info/"), { timeout: 25_000 })
     .catch(() => null);
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   const res = await waiting;
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
   if (!res) return null;
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
-  const data = body?.data;
+  const data = (body as { code?: number } | null)?.code === 0 || (body as { code?: number } | null)?.code === undefined ? body?.data : undefined;
   return data && typeof data === "object" && Object.keys(data).length > 0 ? (data as Record<string, unknown>) : null;
 }
 
