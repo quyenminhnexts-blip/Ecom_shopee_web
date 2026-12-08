@@ -68,10 +68,10 @@ async function chooseToday(page: import("playwright").Page) {
   }
 }
 
-export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[]; responses: { path: string; body: unknown }[] }> {
+export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[]; responses: { path: string; body: unknown; req?: string }[] }> {
   const captured: Captured[] = [];
   const bodies: unknown[] = [];
-  const responses: { path: string; body: unknown }[] = [];
+  const responses: { path: string; body: unknown; req?: string }[] = [];
   const page = await ctx.newPage();
   let current = "";
   const onResponse = async (res: Response) => {
@@ -80,7 +80,7 @@ export async function discover(ctx: BrowserContext): Promise<{ captured: Capture
     try {
       const body = await res.json();
       bodies.push(body);
-      responses.push({ path: url.pathname, body });
+      responses.push({ path: url.pathname, body, req: res.request().postData() ?? undefined });
       captured.push({ page: current, path: url.pathname, shape: shapeOf(body) });
     } catch {
       /* bỏ qua phản hồi không đọc được */

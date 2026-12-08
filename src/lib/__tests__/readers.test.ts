@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateFromOrderSn, mapStatus, parseAds, parseOrders, toDate, toDong } from "../../../worker/readers";
+import { dateFromOrderSn, mapStatus, parseAds, parseCampaignAds, parseOrderDetail, parseOrders, toDate, toDong } from "../../../worker/readers";
 
 const card = (sn: string, total: number, extra: object = {}) => ({
   order_card: {
@@ -71,5 +71,23 @@ describe("mapStatus đã giao cho ĐVVC", () => {
   it("không tính là hoàn thành", () => {
     expect(mapStatus("Đã giao cho ĐVVC")).toBe("SHIPPED");
     expect(mapStatus("Đã giao")).toBe("COMPLETED");
+  });
+});
+
+describe("chi tiết đơn và quảng cáo theo chiến dịch", () => {
+  it("đọc giờ đặt, lý do huỷ và giá món", () => {
+    const d = parseOrderDetail({ data: { order_sn: "A1", create_time: 1796662800, cancel_reason_ext: "Đổi ý", order_items: [{ amount: 2, order_price: "12900000000", product: { name: "Gối" } }] } });
+    expect(d?.createdAt?.toISOString()).toBe("2026-12-07T17:00:00.000Z");
+    expect(d?.cancelReason).toBe("Đổi ý");
+    expect(d?.items[0]).toEqual({ name: "Gối", quantity: 2, price: 129000 });
+  });
+  it("chia quảng cáo theo chiến dịch cho khung đúng 1 ngày, bỏ khung nhiều ngày", () => {
+    const body = { data: [{ key: "7", metrics: { cost: 5_000_000, impression: 10, click: 2, broad_order: 1, broad_gmv: 10_000_000 } }] };
+    const ads = parseCampaignAds([
+      { path: "/api/pas/v1/report/get/", body, req: JSON.stringify({ start_time: 1796662800, end_time: 1796749199 }) },
+      { path: "/api/pas/v1/report/get/", body, req: JSON.stringify({ start_time: 1796576400, end_time: 1796749199 }) },
+    ]);
+    expect(ads).toHaveLength(1);
+    expect(ads[0]).toMatchObject({ campaignId: "7", date: "2026-12-08", expense: 50, gmv: 100 });
   });
 });

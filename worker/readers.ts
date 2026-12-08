@@ -10,6 +10,8 @@ type Json = Record<string, unknown>;
 export interface Resp {
   path: string;
   body: unknown;
+  /** Nội dung gửi lên (JSON chuỗi) nếu có, dùng để biết khung ngày của số liệu. */
+  req?: string;
 }
 
 const obj = (v: unknown): Json | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : null);
@@ -87,6 +89,8 @@ export interface ParsedOrders {
   unknownStatuses: string[];
   /** Số thẻ đơn không có thời gian tạo (dùng giờ hiện tại thay thế). */
   withoutTime: number;
+  /** Đường dẫn trang chi tiết của từng đơn (mã đơn → /portal/sale/order/…), nếu thẻ đơn có. */
+  detailPaths: Map<string, string>;
 }
 
 export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
@@ -94,6 +98,7 @@ export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
   let rawTotalSum = 0;
   let withoutTime = 0;
   const unknown = new Set<string>();
+  const detailPaths = new Map<string, string>();
 
   for (const r of responses) {
     if (!r.path.endsWith("/get_order_list_card_list")) continue;
@@ -103,6 +108,8 @@ export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
       if (!oc) continue;
       const sn = str(obj(oc.card_header)?.order_sn);
       if (!sn || seen.has(sn)) continue;
+      const odp = str(obj(oc.order_ext_info)?.odp_url_path_query) ?? str(obj(card?.order_ext_info)?.odp_url_path_query);
+      if (odp?.startsWith("/portal/sale/order/")) detailPaths.set(sn, odp.split("?")[0]);
 
       // Đơn nhiều kiện: thông tin nằm trong package_list.
       const pkgs = arr(oc.package_list).map(obj).filter((x): x is Json => !!x);
@@ -141,7 +148,7 @@ export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
       });
     }
   }
-  return { orders: [...seen.values()], rawTotalSum, unknownStatuses: [...unknown], withoutTime };
+  return { orders: [...seen.values()], rawTotalSum, unknownStatuses: [...unknown], withoutTime, detailPaths };
 }
 
 export interface ParsedAds {
@@ -194,4 +201,71 @@ export function parseAds(responses: Resp[]): ParsedAds {
     }
   }
   return { ads: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), rawCostSum, sampleKey };
+}
+
+export interface OrderDetail {
+  createdAt?: Date;
+  cancelReason?: string;
+  items: OrderItem[];
+  /** Tổng tiền gốc (chuỗi Shopee) để so với tổng các món. */
+  totalRaw?: number;
+}
+
+/** Đọc /api/v3/order/get_one_order (trang chi tiết đơn): giờ đặt thật, lý do huỷ, giá từng món. */
+export function parseOrderDetail(body: unknown): OrderDetail | null {
+  const d = obj(obj(body)?.data);
+  if (!d || !str(d.order_sn)) return null;
+  const items: OrderItem[] = arr(d.order_items)
+    .map(obj)
+    .filter((x): x is Json => !!x)
+    .map((i) => ({
+      name: str(obj(i.product)?.name) ?? str(obj(i.item_model)?.name) ?? "Sản phẩm",
+      quantity: num(i.amount) ?? 1,
+      price: toDong(num(i.order_price) ?? 0),
+    }));
+  const reason = str(d.cancel_reason_ext) ?? str(d.buyer_cancel_reason);
+  return { createdAt: toDate(d.create_time), cancelReason: reason && reason !== "0" ? reason : undefined, items, totalRaw: num(d.total_price) };
+}
+
+/** Quảng cáo theo từng chiến dịch cho từng ngày, từ /api/pas/v1/report/get/ (chỉ nhận khung đúng 1 ngày). */
+export function parseCampaignAds(responses: Resp[]): AdDailyPerformance[] {
+  const names = new Map<string, string>();
+  for (const r of responses) {
+    const c = obj(obj(obj(r.body)?.data)?.campaign);
+    const id = str(c?.campaign_id);
+    const name = str(c?.name);
+    if (id && name) names.set(id, name);
+  }
+  const byKey = new Map<string, AdDailyPerformance>();
+  for (const r of responses) {
+    if (!r.path.includes("/pas/v1/report/get/") || !r.req) continue;
+    let q: Json | null = null;
+    try {
+      q = obj(JSON.parse(r.req));
+    } catch {
+      continue;
+    }
+    const from = toDate(q?.start_time);
+    const to = toDate(q?.end_time);
+    if (!from || !to || to.getTime() - from.getTime() > 86_400_000) continue;
+    const date = vnDateKey(from);
+    for (const row of arr(obj(r.body)?.data)) {
+      const o = obj(row);
+      const m = obj(o?.metrics);
+      const id = str(o?.key);
+      if (!o || !m || !id) continue;
+      byKey.set(`${id}|${date}`, {
+        campaignId: id,
+        campaignName: names.get(id) ?? `Chiến dịch ${id}`,
+        date,
+        impressions: num(m.impression) ?? 0,
+        clicks: num(m.click) ?? 0,
+        expense: toDong(num(m.cost) ?? 0),
+        gmv: toDong(num(m.broad_gmv) ?? num(m.direct_gmv) ?? 0),
+        orders: num(m.broad_order) ?? num(m.direct_order) ?? 0,
+        dailyBudget: null,
+      });
+    }
+  }
+  return [...byKey.values()];
 }

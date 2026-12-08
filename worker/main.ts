@@ -23,7 +23,9 @@ import {
 } from "@/lib/shopee-login/store";
 import { accountInfo, enterOtp, isBlockedUrl, isLoggedIn, login, newContext, saveState, snapshot, waitForOutcome, type LoginOutcome } from "./seller-centre";
 import { discover, findShop } from "./discover";
-import { parseAds, parseOrders } from "./readers";
+import { parseAds, parseCampaignAds, parseOrders } from "./readers";
+import { fetchOrderDetails } from "./order-details";
+import { readFile } from "node:fs/promises";
 import { MemoryShopDataSource } from "@/lib/shopee/memory-source";
 import { syncShop } from "@/lib/sync";
 
@@ -177,12 +179,39 @@ async function pullData() {
   if (process.env.ROBOT_GHI_SO !== "1") return;
   const shop = await robotGetShop(db!);
   if (!shop) return log("Chưa biết mã shop nên chưa ghi số.");
-  const { orders, withoutTime, unknownStatuses } = parseOrders(responses);
-  const { ads } = parseAds(responses);
+  const { orders, withoutTime, unknownStatuses, detailPaths } = parseOrders(responses);
+
+  // Mở chi tiết các đơn chưa đọc (mới nhất trước, tối đa 12 đơn mỗi lần) để có giờ đặt thật, lý do huỷ, giá từng món.
+  const doneFile = new URL("./may-hoc/da-doc-chi-tiet.json", import.meta.url);
+  const done = new Set<string>(JSON.parse(await readFile(doneFile, "utf8").catch(() => "[]")));
+  const todo = [...orders]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .filter((o) => !done.has(o.orderSn) && detailPaths.has(o.orderSn))
+    .slice(0, 12)
+    .map((o) => ({ sn: o.orderSn, path: detailPaths.get(o.orderSn)! }));
+  const details = await fetchOrderDetails(ctx!, todo);
+  for (const o of orders) {
+    const d = details.get(o.orderSn);
+    if (!d) continue;
+    if (d.createdAt) o.createdAt = d.createdAt;
+    if (d.cancelReason) o.cancelReason = d.cancelReason;
+    if (d.items.length) o.items = d.items;
+    done.add(o.orderSn);
+  }
+  await writeFile(doneFile, JSON.stringify([...done]));
+
+  // Quảng cáo: có số từng chiến dịch của ngày nào thì thay dòng "toàn shop" của ngày đó (tránh cộng đôi).
+  const campaigns = parseCampaignAds(responses);
+  const campaignDates = [...new Set(campaigns.map((c) => c.date))];
+  let { ads } = parseAds(responses);
+  ads = [...ads.filter((a) => !campaignDates.includes(a.date)), ...campaigns];
+  if (campaignDates.length) {
+    await db!.from("ad_daily_performance").delete().eq("shop_id", shop.id).eq("campaign_id", "shop").in("date", campaignDates);
+  }
   const src = new MemoryShopDataSource({ shopId: shop.id, name: shop.name, source: "shopee" }, orders, ads);
   // Đơn mới đọc được ở trang đầu danh sách, nên lấy rộng 31 ngày để không bỏ sót.
   const r = await syncShop(src, db!, 31);
-  log(`Đã ghi ${r.orders} đơn và ${r.ads} dòng quảng cáo (đơn không có ngày: ${withoutTime}, trạng thái lạ: ${unknownStatuses.length})`);
+  log(`Đã ghi ${r.orders} đơn (mở chi tiết ${details.size}/${todo.length}) và ${r.ads} dòng quảng cáo, ${campaigns.length} dòng theo chiến dịch (đơn không có ngày: ${withoutTime}, trạng thái lạ: ${unknownStatuses.length})`);
 }
 
 async function loop() {
