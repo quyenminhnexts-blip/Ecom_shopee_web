@@ -36,6 +36,7 @@ describe("đọc đơn hàng", () => {
     expect(mapStatus("Cancelled")).toBe("CANCELLED");
     expect(mapStatus("TO_RETURN")).toBe("TO_RETURN");
     expect(mapStatus("")).toBeNull();
+    expect(mapStatus("Đã nhận được hàng")).toBe("COMPLETED");
     expect(toDong(12_900_000_000)).toBe(129_000);
     expect(toDate(1_765_000_000_000)?.getTime()).toBe(1_765_000_000_000);
   });

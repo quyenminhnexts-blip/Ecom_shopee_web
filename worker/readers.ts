@@ -56,7 +56,7 @@ export function mapStatus(raw: unknown): OrderStatus | null {
     [/to_return|return|refund|trả hàng|hoàn/, "TO_RETURN"],
     [/in_cancel|cancel_request/, "IN_CANCEL"],
     [/cancel|huỷ|hủy/, "CANCELLED"],
-    [/complete|hoàn thành|delivered|đã giao/, "COMPLETED"],
+    [/complete|hoàn thành|delivered|đã giao|nhận được hàng|đã nhận/, "COMPLETED"],
     [/to_confirm|confirm_receive/, "TO_CONFIRM_RECEIVE"],
     [/ship|shipping|đang giao|vận chuyển/, "SHIPPED"],
     [/process|đã xử lý/, "PROCESSED"],
