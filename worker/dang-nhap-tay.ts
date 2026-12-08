@@ -8,7 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadSecretKey } from "@/lib/shopee-login/secret-box";
 import { robotSaveSession } from "@/lib/shopee-login/store";
 import { discover, findShop } from "./discover";
-import { accountInfo, BASE, newContext, saveState } from "./seller-centre";
+import { accountInfo, BASE, isSigninUrl, newContext, saveState } from "./seller-centre";
 
 const db = getSupabaseAdmin();
 const key = loadSecretKey();
@@ -31,7 +31,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 8000));
     if (page.isClosed()) break;
     // Chỉ kiểm tra khi trang đã về Kênh Người Bán, để không làm gián đoạn lúc anh đang gõ. Mỗi lần kiểm tra mở lại trang chủ nên thử thưa hơn (8 giây).
-    if (page.url().startsWith(BASE) && !/signin|login|verify|accounts\.shopee/.test(page.url())) account = await accountInfo(page).catch(() => null);
+    if (page.url().startsWith(BASE) && !isSigninUrl(page.url())) account = await accountInfo(page).catch(() => null);
   }
 
   if (!account) {
