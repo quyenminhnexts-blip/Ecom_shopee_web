@@ -47,6 +47,19 @@ function findCreateTime(card: unknown, depth = 0): Date | undefined {
   return undefined;
 }
 
+/**
+ * Danh sách đơn của Shopee không có giờ tạo đơn. Mã đơn Shopee bắt đầu bằng ngày tạo dạng YYMMDD (ví dụ 261208…),
+ * nên lấy ngày từ đó và đặt giờ 12:00 (giờ Việt Nam). Chỉ đúng theo NGÀY, biểu đồ theo giờ sẽ chưa chính xác.
+ */
+export function dateFromOrderSn(sn: string): Date | undefined {
+  const m = /^(\d{2})(\d{2})(\d{2})/.exec(sn);
+  if (!m) return undefined;
+  const [y, mo, d] = [2000 + Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return undefined;
+  const date = new Date(Date.UTC(y, mo - 1, d, 5)); // 12:00 giờ Việt Nam = 05:00 UTC
+  return date.getUTCMonth() === mo - 1 ? date : undefined;
+}
+
 /** Đổi trạng thái chữ/số của Shopee sang trạng thái chung. Giá trị lạ trả về null để in ra kiểm tra. */
 export function mapStatus(raw: unknown): OrderStatus | null {
   const s = String(raw ?? "").toLowerCase();
@@ -110,7 +123,7 @@ export function parseOrders(responses: Resp[], now = new Date()): ParsedOrders {
       const status = mapStatus(statusRaw);
       if (status === null) unknown.add(String(statusRaw));
 
-      const createdAt = findCreateTime(card);
+      const createdAt = findCreateTime(card) ?? dateFromOrderSn(sn);
       if (!createdAt) withoutTime++;
 
       seen.set(sn, {

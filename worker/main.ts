@@ -14,6 +14,7 @@ import {
   robotAskOtp,
   robotCheckIn,
   robotClearOtp,
+  robotGetShop,
   robotLostConnection,
   robotSaveSession,
   robotSetStatus,
@@ -22,6 +23,9 @@ import {
 } from "@/lib/shopee-login/store";
 import { accountInfo, enterOtp, isBlockedUrl, isLoggedIn, login, newContext, saveState, snapshot, waitForOutcome, type LoginOutcome } from "./seller-centre";
 import { discover, findShop } from "./discover";
+import { parseAds, parseOrders } from "./readers";
+import { MemoryShopDataSource } from "@/lib/shopee/memory-source";
+import { syncShop } from "@/lib/sync";
 
 const TICK_MS = 5_000;
 /** Lấy số khoảng 1 giờ một lần, lệch ngẫu nhiên vài phút cho giống người. */
@@ -163,11 +167,22 @@ async function tick() {
  * để viết phần đọc đơn hàng và quảng cáo chính xác. Xong bước đó thì ghi số vào Supabase qua syncShop().
  */
 async function pullData() {
-  const { captured } = await discover(ctx!);
+  const { captured, responses } = await discover(ctx!);
   await mkdir(new URL("./may-hoc/", import.meta.url), { recursive: true });
   const file = new URL(`./may-hoc/${new Date().toISOString().slice(0, 10)}.json`, import.meta.url);
   await writeFile(file, JSON.stringify(captured, null, 2));
   log(`Đã ghi ${captured.length} mẫu cấu trúc vào ${file.pathname}`);
+
+  // Ghi số vào Supabase chỉ khi chủ shop bật ROBOT_GHI_SO=1 (sau khi đã so số thử bằng `npm run robot:thu`).
+  if (process.env.ROBOT_GHI_SO !== "1") return;
+  const shop = await robotGetShop(db!);
+  if (!shop) return log("Chưa biết mã shop nên chưa ghi số.");
+  const { orders, withoutTime, unknownStatuses } = parseOrders(responses);
+  const { ads } = parseAds(responses);
+  const src = new MemoryShopDataSource({ shopId: shop.id, name: shop.name, source: "shopee" }, orders, ads);
+  // Đơn mới đọc được ở trang đầu danh sách, nên lấy rộng 31 ngày để không bỏ sót.
+  const r = await syncShop(src, db!, 31);
+  log(`Đã ghi ${r.orders} đơn và ${r.ads} dòng quảng cáo (đơn không có ngày: ${withoutTime}, trạng thái lạ: ${unknownStatuses.length})`);
 }
 
 async function loop() {

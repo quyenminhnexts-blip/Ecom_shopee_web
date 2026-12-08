@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapStatus, parseAds, parseOrders, toDate, toDong } from "../../../worker/readers";
+import { dateFromOrderSn, mapStatus, parseAds, parseOrders, toDate, toDong } from "../../../worker/readers";
 
 const card = (sn: string, total: number, extra: object = {}) => ({
   order_card: {
@@ -21,7 +21,7 @@ describe("đọc đơn hàng", () => {
     expect(r.orders[0].totalAmount).toBe(300_000);
     expect(r.orders[0].items.map((i) => [i.quantity, i.price])).toEqual([[2, 100_000], [1, 100_000]]);
     expect(r.orders[0].createdAt.getTime()).toBe(1_765_000_000_000);
-    expect(r.withoutTime).toBe(1);
+    expect(r.withoutTime).toBe(1); // B2 không có giờ và mã đơn không có ngày hợp lệ
     expect(r.rawTotalSum).toBe(42_900_000_000);
   });
 
@@ -56,5 +56,13 @@ describe("đọc quảng cáo", () => {
     ]);
     expect(r.ads).toHaveLength(1);
     expect(r.ads[0]).toMatchObject({ date: "2026-12-07", expense: 15_000, gmv: 50_000, orders: 2, impressions: 15, clicks: 1 });
+  });
+});
+
+describe("ngày từ mã đơn", () => {
+  it("lấy YYMMDD đầu mã, giờ 12:00 Việt Nam", () => {
+    expect(dateFromOrderSn("261208ABCD12")?.toISOString()).toBe("2026-12-08T05:00:00.000Z");
+    expect(dateFromOrderSn("A1")).toBeUndefined();
+    expect(dateFromOrderSn("261340XYZ")).toBeUndefined();
   });
 });

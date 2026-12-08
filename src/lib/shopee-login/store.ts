@@ -158,3 +158,9 @@ export async function robotLostConnection(db: SupabaseClient, note: string) {
 export async function robotSynced(db: SupabaseClient, now = new Date()) {
   await update(db, { last_sync_at: now.toISOString(), sync_requested_at: null });
 }
+
+/** Mã và tên shop robot đã đọc được khi đăng nhập; null nếu chưa có. */
+export async function robotGetShop(db: SupabaseClient): Promise<{ id: string; name: string } | null> {
+  const row = await getRow(db);
+  return row?.shop_id ? { id: row.shop_id, name: row.shop_name ?? `Shop ${row.shop_id}` } : null;
+}
