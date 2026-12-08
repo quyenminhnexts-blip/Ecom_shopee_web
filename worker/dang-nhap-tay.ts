@@ -17,29 +17,36 @@ if (!db || !key) {
   process.exit(1);
 }
 
-const WAIT_MS = 10 * 60_000;
-const browser = await chromium.launch({ headless: false });
-const ctx = await newContext(browser);
-const page = await ctx.newPage();
-console.log("Đã mở cửa sổ Chrome. Anh đăng nhập Kênh Người Bán Shopee trong cửa sổ đó (kéo hình, nhập mã nếu Shopee hỏi).");
-await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+async function main() {
+  const WAIT_MS = 10 * 60_000;
+  const browser = await chromium.launch({ headless: false });
+  const ctx = await newContext(browser);
+  const page = await ctx.newPage();
+  console.log("Đã mở cửa sổ Chrome. Anh đăng nhập Kênh Người Bán Shopee trong cửa sổ đó (kéo hình, nhập mã nếu Shopee hỏi).");
+  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
 
-const until = Date.now() + WAIT_MS;
-let account: Record<string, unknown> | null = null;
-while (Date.now() < until && !account) {
-  await new Promise((r) => setTimeout(r, 4000));
-  if (page.isClosed()) break;
-  // Chỉ kiểm tra khi trang đã về Kênh Người Bán, để không làm gián đoạn lúc anh đang gõ.
-  if (page.url().startsWith(BASE) && !/signin|login|verify|accounts\.shopee/.test(page.url())) account = await accountInfo(page).catch(() => null);
-}
+  const until = Date.now() + WAIT_MS;
+  let account: Record<string, unknown> | null = null;
+  while (Date.now() < until && !account) {
+    await new Promise((r) => setTimeout(r, 4000));
+    if (page.isClosed()) break;
+    // Chỉ kiểm tra khi trang đã về Kênh Người Bán, để không làm gián đoạn lúc anh đang gõ.
+    if (page.url().startsWith(BASE) && !/signin|login|verify|accounts\.shopee/.test(page.url())) account = await accountInfo(page).catch(() => null);
+  }
 
-if (!account) {
-  console.error("Chưa thấy đăng nhập xong (quá 10 phút hoặc đã đóng cửa sổ). Chạy lại lệnh này khi sẵn sàng.");
+  if (!account) {
+    console.error("Chưa thấy đăng nhập xong (quá 10 phút hoặc đã đóng cửa sổ). Chạy lại lệnh này khi sẵn sàng.");
+    await browser.close();
+    return process.exit(2);
+  }
+
+  const { bodies } = await discover(ctx);
+  await robotSaveSession(db, key, await saveState(ctx), findShop([account, ...bodies]) ?? undefined);
+  console.log("Đã đăng nhập và lưu phiên. Có thể đóng cửa sổ này; chạy `npm run robot` để robot lấy số.");
   await browser.close();
-  process.exit(2);
 }
 
-const { bodies } = await discover(ctx);
-await robotSaveSession(db, key, await saveState(ctx), findShop([account, ...bodies]) ?? undefined);
-console.log("Đã đăng nhập và lưu phiên. Có thể đóng cửa sổ này; chạy `npm run robot` để robot lấy số.");
-await browser.close();
+main().catch((e) => {
+  console.error("Lỗi:", e instanceof Error ? e.message : e);
+  process.exit(1);
+});
