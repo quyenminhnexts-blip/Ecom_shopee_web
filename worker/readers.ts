@@ -156,12 +156,18 @@ export function parseAds(responses: Resp[]): ParsedAds {
   const byDate = new Map<string, AdDailyPerformance>();
   let rawCostSum = 0;
   let sampleKey: string | null = null;
+  // Cùng một mốc thời gian có thể được trang tải nhiều lần: giữ bản mới nhất để không cộng đôi.
+  const rows = new Map<string, Json>();
   for (const r of responses) {
     if (!r.path.includes("/report/get_time_graph")) continue;
     for (const row of arr(obj(obj(r.body)?.data)?.report_by_time)) {
       const o = obj(row);
-      const m = obj(o?.metrics);
-      if (!o || !m) continue;
+      if (o && obj(o.metrics)) rows.set(String(o.key), o);
+    }
+  }
+  {
+    for (const o of rows.values()) {
+      const m = obj(o.metrics)!;
       sampleKey ??= String(o.key);
       const d = toDate(o.key);
       const date = d ? vnDateKey(d) : /^\d{4}-\d{2}-\d{2}/.test(String(o.key)) ? String(o.key).slice(0, 10) : null;

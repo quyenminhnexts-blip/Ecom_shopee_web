@@ -56,6 +56,18 @@ async function nextPages(page: import("playwright").Page, times: number) {
   }
 }
 
+/** Trang Quảng cáo mở sẵn "Hôm qua": bấm ô chọn ngày rồi chọn "Hôm nay" như người dùng (trang tự tải số hôm nay). */
+async function chooseToday(page: import("playwright").Page) {
+  try {
+    await page.getByText(/^Hôm qua/).first().click({ timeout: 8000 });
+    await page.getByText("Hôm nay", { exact: true }).first().click({ timeout: 8000 });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 2500));
+  } catch {
+    /* không chọn được thì vẫn có số hôm qua */
+  }
+}
+
 export async function discover(ctx: BrowserContext): Promise<{ captured: Captured[]; bodies: unknown[]; responses: { path: string; body: unknown }[] }> {
   const captured: Captured[] = [];
   const bodies: unknown[] = [];
@@ -81,6 +93,7 @@ export async function discover(ctx: BrowserContext): Promise<{ captured: Capture
       await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
       await new Promise((r) => setTimeout(r, 3000 + Math.random() * 3000));
+      if (p.includes("/marketing/pas")) await chooseToday(page);
       if (p === "/portal/sale/order") await nextPages(page, MAX_ORDER_PAGES - 1);
     }
   } finally {
