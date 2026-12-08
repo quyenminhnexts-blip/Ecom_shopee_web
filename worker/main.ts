@@ -20,7 +20,7 @@ import {
   robotSynced,
   type RobotJob,
 } from "@/lib/shopee-login/store";
-import { enterOtp, isLoggedIn, login, newContext, saveState, waitForOutcome, type LoginOutcome } from "./seller-centre";
+import { accountInfo, enterOtp, isLoggedIn, login, newContext, saveState, snapshot, waitForOutcome, type LoginOutcome } from "./seller-centre";
 import { discover, findShop } from "./discover";
 
 const TICK_MS = 5_000;
@@ -40,6 +40,7 @@ let ctx: BrowserContext | null = null;
 let page: Page | null = null;
 let nextSyncAt = 0;
 let confirmSince = 0;
+let lastReloginAt = 0;
 
 const log = (...a: unknown[]) => console.log(new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }), ...a);
 
@@ -58,10 +59,20 @@ async function closeBrowser() {
 /** Xử lý kết quả đăng nhập / điền mã. */
 async function handle(outcome: LoginOutcome) {
   if (outcome.kind === "ok") {
+    // Chỉ tin là đã vào khi chính Shopee xác nhận tài khoản; địa chỉ trang không đủ.
+    const account = await accountInfo(page!);
+    log("Địa chỉ trang sau đăng nhập:", page!.url());
+    if (!account) {
+      const shot = await snapshot(page!, "sau-dang-nhap");
+      await robotLostConnection(db!, "Shopee chưa cho robot vào thật (trang vẫn như chưa đăng nhập). Anh bấm Kết nối lại sau ít phút, hoặc đăng nhập Shopee trên điện thoại xem có thông báo gì không.");
+      await closeBrowser();
+      log("Shopee không xác nhận tài khoản, đã chụp màn hình:", shot);
+      return;
+    }
     const { bodies } = await discover(ctx!);
-    await robotSaveSession(db!, key!, await saveState(ctx!), findShop(bodies) ?? undefined);
+    await robotSaveSession(db!, key!, await saveState(ctx!), findShop([account, ...bodies]) ?? undefined);
     nextSyncAt = 0;
-    log("Đăng nhập thành công");
+    log("Đăng nhập thành công, Shopee đã xác nhận tài khoản");
   } else if (outcome.kind === "otp") {
     await robotAskOtp(db!, outcome.hint);
     log("Shopee hỏi mã xác minh, chờ chủ shop nhập");
@@ -115,7 +126,12 @@ async function tick() {
       if (!job.syncRequested && Date.now() < nextSyncAt) return;
       if (!page) await openBrowser(job.session);
       if (!(await isLoggedIn(page!))) {
-        // Phiên hết hạn: thử đăng nhập lại bằng mật khẩu đã lưu (có thể Shopee hỏi mã lần nữa).
+        // Phiên hết hạn: chỉ tự đăng nhập lại tối đa 1 lần mỗi 6 giờ, để Shopee không thấy đăng nhập dồn dập.
+        if (Date.now() - lastReloginAt < 6 * 3_600_000) {
+          await closeBrowser();
+          return robotLostConnection(db!, "Phiên Shopee hết hạn nhiều lần liên tiếp. Anh bấm Kết nối lại khi rảnh để nhập lại.");
+        }
+        lastReloginAt = Date.now();
         log("Phiên hết hạn, đăng nhập lại");
         await robotSetStatus(db!, "dang_dang_nhap");
         return handle(await login(page!, job.username, job.password));

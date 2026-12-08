@@ -30,11 +30,33 @@ export async function saveState(ctx: BrowserContext): Promise<string> {
   return JSON.stringify(await ctx.storageState());
 }
 
-/** Còn đăng nhập không: mở trang chủ Kênh Người Bán, bị đẩy về trang đăng nhập là đã mất phiên. */
-export async function isLoggedIn(page: Page): Promise<boolean> {
-  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+/**
+ * Còn đăng nhập thật không? Không dựa vào địa chỉ trang (Shopee vẫn có thể hiện trang mà chưa đăng nhập),
+ * mà hỏi chính Shopee: API thông tin tài khoản phải trả về `data` có nội dung.
+ * Trả về dữ liệu tài khoản (chỉ giữ trong bộ nhớ để tìm mã shop), hoặc null nếu chưa đăng nhập.
+ */
+export async function accountInfo(page: Page): Promise<Record<string, unknown> | null> {
+  if (!page.url().startsWith(BASE)) await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
-  return !page.url().includes("/account/signin");
+  const res = await page
+    .evaluate(() => fetch("/api/v4/account/basic/get_account_info", { credentials: "include" }).then((r) => r.json()))
+    .catch(() => null);
+  const data = (res as { data?: unknown } | null)?.data;
+  return data && typeof data === "object" && Object.keys(data).length > 0 ? (data as Record<string, unknown>) : null;
+}
+
+export async function isLoggedIn(page: Page): Promise<boolean> {
+  return (await accountInfo(page)) !== null;
+}
+
+/** Chụp màn hình để chủ shop tự xem Shopee đang hiện gì. Chỉ lưu trên máy robot (thư mục bị bỏ qua khi đẩy code). */
+export async function snapshot(page: Page, name: string): Promise<string> {
+  const { mkdir } = await import("node:fs/promises");
+  const dir = new URL("./may-hoc/", import.meta.url);
+  await mkdir(dir, { recursive: true });
+  const file = new URL(`./may-hoc/${name}.png`, import.meta.url);
+  await page.screenshot({ path: file.pathname, fullPage: false }).catch(() => {});
+  return file.pathname;
 }
 
 const pause = (min: number, max: number) => new Promise((r) => setTimeout(r, min + Math.random() * (max - min)));
