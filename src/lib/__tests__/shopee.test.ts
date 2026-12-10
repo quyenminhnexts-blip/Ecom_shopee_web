@@ -145,8 +145,22 @@ describe("Quantri360Source", () => {
     expect((await new Quantri360Source({ apiKey: "k", fetchImpl }).getShopInfo()).name).toBe("WellNex Store");
   });
 
+  it("gọi lặp lại trong vài phút chỉ tốn một lượt, và thiếu gói Ads thì trả rỗng", async () => {
+    let n = 0;
+    const fetchImpl = (async (url: string) => {
+      n++;
+      if (String(url).includes("shopee_ads")) return new Response(JSON.stringify({ error: "endpoint_not_allowed", message: "Chưa có gói" }), { status: 403 });
+      return new Response(JSON.stringify({ response: { shop_name: "S" } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const src = new Quantri360Source({ apiKey: "k-cache", shopId: "cache-test", fetchImpl });
+    await src.getShopInfo();
+    await src.getShopInfo();
+    expect(n).toBe(1);
+    expect(await src.getAdDailyPerformance(toTimeRange("2026-12-01", "2026-12-03"))).toEqual([]);
+  });
+
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ ok: false, error: "endpoint_not_allowed", message: "Không được phép" }), { status: 403 })) as unknown as typeof fetch;
-    await expect(new Quantri360Source({ apiKey: "k", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
+    await expect(new Quantri360Source({ apiKey: "k-loi", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
   });
 });
