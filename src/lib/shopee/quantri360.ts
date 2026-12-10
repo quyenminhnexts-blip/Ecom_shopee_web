@@ -112,6 +112,33 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     return out;
   }
 
+  /**
+   * Chẩn đoán chi phí quảng cáo một ngày, tách theo từng nguồn, để đối chiếu với Seller Centre.
+   * Chỉ trả số tiền (không có thông tin khách). Mỗi phần lỗi thì ghi lỗi riêng, không làm hỏng phần khác.
+   */
+  async adsBreakdown(day: string) {
+    const part = async <T>(f: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> => {
+      try {
+        return { ok: true, value: await f() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    };
+    const range = { from: new Date(Date.parse(`${day}T00:00:00+07:00`)), to: new Date(Date.parse(`${day}T00:00:00+07:00`) + 86_400_000) };
+    const product = await part(async () => (await super.getAdDailyPerformance(range)).reduce((n, a) => n + a.expense, 0));
+    const gms = await part(async () => (await this.getGmsDaily(range)).reduce((n, a) => n + a.expense, 0));
+    // API "toàn shop theo ngày" không cho start = end nên lấy thêm ngày hôm trước rồi chọn đúng ngày.
+    const allCpc = await part(async () => {
+      const r = await this.call<{ date: string; expense: number }[]>("/api/v2/ads/get_all_cpc_ads_daily_performance", {
+        start_date: toShopeeDate(addDays(day, -1)),
+        end_date: toShopeeDate(day),
+      });
+      const row = (Array.isArray(r) ? r : []).find((x) => x.date === toShopeeDate(day));
+      return Math.round(row?.expense ?? 0);
+    });
+    return { day, chiPhiChienDichThuong: product, chiPhiTuDongChonSanPham: gms, tongCpcToanShop: allCpc };
+  }
+
   override async call<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
     return this.cached<T>("GET", path, params, undefined, CACHE_MS);
   }
