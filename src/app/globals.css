@@ -355,3 +355,19 @@ th { font-weight: 600; }
 .card.dark .mut, .card.dark p { color: #ffffffcc; }
 .card.dark .btn { background: #ffffff1f; border-color: transparent; color: #fff; }
 .card.dark .btn.p { background: var(--lime); color: var(--teal); }
+
+/* Phễu quảng cáo dạng hình chiếc phễu: 3 tầng thu nhỏ dần */
+.funnelviz { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 8px 0 14px; }
+.fstep { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.fshape { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 74px; color: #fff; background: var(--teal); }
+.fshape b { font-size: 22px; line-height: 1.15; }
+.fshape span { opacity: 0.85; }
+.fs0 .fshape { width: 100%; clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%); background: var(--teal); }
+.fs1 .fshape { width: 84%; clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); background: #2f7d70; }
+.fs2 .fshape { width: 64%; clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%, 0 0); background: var(--lime); color: var(--teal); }
+.fdrop { margin-top: 2px; }
+/* Tên shop dài thì cắt bớt (…) để không đè lên menu */
+.shopbox > div { min-width: 0; }
+.shopbox b { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.pills { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.navright { gap: 6px; }

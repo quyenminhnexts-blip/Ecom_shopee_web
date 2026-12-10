@@ -92,8 +92,8 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
         />
         <Kpi label="Chi phí quảng cáo" value={money(m.adSpend)} sub={`kỳ trước ${money(p.adSpend)}`} d={change(m.adSpend, p.adSpend)} upIsBad />
         <Kpi label="% chi phí QC / DT thuần" value={pct(m.adCostRatio)} sub={`7 ngày: ${pct(w.adCostRatio)}`} d={change(m.adCostRatio, p.adCostRatio)} upIsBad />
-        <Kpi label="ROAS theo GMV Shopee" value={roas(m.roasGmv)} sub={`mục tiêu ${SHOP_ROAS_TARGET}`} d={change(m.roasGmv, p.roasGmv)} />
-        <Kpi label="ROAS theo DT thuần" value={roas(m.roasNet)} sub={`kỳ trước ${roas(p.roasNet)}`} d={change(m.roasNet, p.roasNet)} />
+        <Kpi label="ROAS theo GMV Ads" value={roas(m.roasGmv)} sub={`mục tiêu ${SHOP_ROAS_TARGET}`} d={change(m.roasGmv, p.roasGmv)} />
+        <Kpi label="ROAS theo GMV Thuần" value={roas(m.roasNet)} sub={`kỳ trước ${roas(p.roasNet)}`} d={change(m.roasNet, p.roasNet)} />
       </div>
       </section>
 
@@ -272,8 +272,7 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
           <div className="card sm mut">
             <b style={{ color: "var(--ink)" }}>Cách tính</b>
             <p style={{ margin: "6px 0 0" }}>
-              Doanh thu thuần = doanh số trừ đơn huỷ và đơn hoàn. ROAS theo GMV Shopee = doanh số quảng cáo Shopee ghi nhận ÷ chi phí. ROAS theo doanh
-              thu thuần = doanh thu thuần cả shop ÷ chi phí quảng cáo.
+              Doanh thu thuần = doanh số trừ đơn huỷ và đơn hoàn. ROAS theo GMV Ads = doanh số quảng cáo Shopee ghi nhận ÷ chi phí. ROAS theo GMV Thuần = doanh thu thuần cả shop ÷ chi phí quảng cáo.
             </p>
           </div>
         </div>
