@@ -16,7 +16,7 @@ export function getShopDataSource(opts: { accessToken?: string } = {}): ShopData
   if (mode === "quantri360") {
     const apiKey = process.env.QUANTRI360_API_KEY;
     if (!apiKey) throw new Error("Thiếu biến môi trường: QUANTRI360_API_KEY");
-    return new Quantri360Source({ apiKey, shopId: process.env.QUANTRI360_SHOP_ID });
+    return new Quantri360Source({ apiKey, adsApiKey: process.env.QUANTRI360_ADS_API_KEY, shopId: process.env.QUANTRI360_SHOP_ID });
   }
   if (mode !== "sandbox" && mode !== "live") throw new Error(`SHOPEE_MODE không hợp lệ: ${mode}`);
 

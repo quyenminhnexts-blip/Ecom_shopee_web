@@ -15,6 +15,8 @@ export const QUANTRI360_BASE = "https://partner.quantri360.com/v1";
 
 export interface Quantri360Config {
   apiKey: string;
+  /** Key riêng cho quảng cáo, nếu anh tạo key Ads tách khỏi key đơn hàng; bỏ trống thì dùng chung apiKey. */
+  adsApiKey?: string;
   /** Chỉ cần khi tài khoản Quantri360 nối nhiều shop. */
   shopId?: string;
   fetchImpl?: typeof fetch;
@@ -49,7 +51,7 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
   }
 
   override async call<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
-    const key = `${this.q.apiKey}|${this.q.shopId ?? ""}|${path}|${JSON.stringify(params)}`;
+    const key = `${this.keyFor(path)}|${this.q.shopId ?? ""}|${path}|${JSON.stringify(params)}`;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
     const value = await this.fetchOnce<T>(path, params);
@@ -57,11 +59,15 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     return value;
   }
 
+  private keyFor(path: string): string {
+    return platformFor(path) === "shopee_ads" ? (this.q.adsApiKey || this.q.apiKey) : this.q.apiKey;
+  }
+
   private async fetchOnce<T>(path: string, params: Record<string, string | number>): Promise<T> {
     const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
     if (this.q.shopId) q.set("platform_shop_id", this.q.shopId);
     const res = await (this.q.fetchImpl ?? fetch)(`${QUANTRI360_BASE}/${platformFor(path)}${path}?${q}`, {
-      headers: { Authorization: `Bearer ${this.q.apiKey}` },
+      headers: { Authorization: `Bearer ${this.keyFor(path)}` },
       cache: "no-store",
     });
     const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string; response?: T; data?: T };

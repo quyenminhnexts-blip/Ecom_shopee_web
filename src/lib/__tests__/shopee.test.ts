@@ -159,6 +159,18 @@ describe("Quantri360Source", () => {
     expect(await src.getAdDailyPerformance(toTimeRange("2026-12-01", "2026-12-03"))).toEqual([]);
   });
 
+  it("quảng cáo dùng key Ads riêng, đơn hàng dùng key đơn hàng", async () => {
+    const auths: string[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      auths.push(`${String(url).includes("shopee_ads") ? "ads" : "order"}:${(init?.headers as Record<string, string>).Authorization}`);
+      return new Response(JSON.stringify({ response: {} }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const src = new Quantri360Source({ apiKey: "KO", adsApiKey: "KA", shopId: "two-keys", fetchImpl });
+    await src.call("/api/v2/order/get_order_list");
+    await src.call("/api/v2/ads/get_total_balance");
+    expect(auths).toEqual(["order:Bearer KO", "ads:Bearer KA"]);
+  });
+
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ ok: false, error: "endpoint_not_allowed", message: "Không được phép" }), { status: 403 })) as unknown as typeof fetch;
     await expect(new Quantri360Source({ apiKey: "k-loi", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
