@@ -133,7 +133,7 @@ function toShopeeDate(key: string): string {
 }
 
 export class ShopeeOpenPlatformSource implements ShopDataSource {
-  constructor(private readonly cfg: ShopeeConfig) {}
+  constructor(protected readonly cfg: ShopeeConfig) {}
 
   /** Gọi một API cấp shop đã ký sẵn. */
   async call<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
