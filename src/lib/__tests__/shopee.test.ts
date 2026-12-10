@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { MockShopDataSource } from "../shopee/mock-source";
 import { buildAuthUrl, exchangeCodeForToken, ShopeeOpenPlatformSource, signRequest } from "../shopee/open-platform";
+import { Quantri360Source, platformFor } from "../shopee/quantri360";
 import { parseRange, toTimeRange } from "../range";
 import { vnStartOfDay } from "../time";
 
@@ -120,5 +121,27 @@ describe("ShopeeOpenPlatformSource", () => {
     expect(new URL(seenUrl).searchParams.get("sign")).toBe(signRequest("k", [1, "/api/v2/auth/token/get", 1_700_000_000]));
     expect(JSON.parse(seenBody)).toEqual({ partner_id: 1, code: "code1", shop_id: 2 });
     expect(t.expiresAt.getTime()).toBe(now.getTime() + 14_400_000);
+  });
+});
+
+describe("Quantri360Source", () => {
+  it("gọi đúng đường dẫn, kèm key, và chọn đúng nền tảng cho quảng cáo", async () => {
+    const urls: string[] = [];
+    let auth = "";
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      urls.push(String(url));
+      auth = (init?.headers as Record<string, string>).Authorization;
+      return new Response(JSON.stringify({ response: { shop_name: "WellNex Store" } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const src = new Quantri360Source({ apiKey: "q360_live_x_y", fetchImpl });
+    expect((await src.getShopInfo()).name).toBe("WellNex Store");
+    expect(urls[0]).toBe("https://partner.quantri360.com/v1/shopee/api/v2/shop/get_shop_info?");
+    expect(auth).toBe("Bearer q360_live_x_y");
+    expect(platformFor("/api/v2/ads/get_total_balance")).toBe("shopee_ads");
+  });
+
+  it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ ok: false, error: "endpoint_not_allowed", message: "Không được phép" }), { status: 403 })) as unknown as typeof fetch;
+    await expect(new Quantri360Source({ apiKey: "k", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
   });
 });
