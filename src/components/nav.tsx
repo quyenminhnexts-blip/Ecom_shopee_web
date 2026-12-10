@@ -20,7 +20,7 @@ export async function Nav() {
         <div className="shopbox">
           <span className="av">{(shop?.name ?? "?").charAt(0)}</span>
           <div>
-            <b>{shop?.name.split(" — ")[0] ?? "Chưa kết nối"}</b>
+            <b title={shop?.name}>{shop?.name.split(" — ")[0].split(" - ")[0] ?? "Chưa kết nối"}</b>
             <span className="mut">
               <span className={live ? "dot live" : "dot"} />
               {live ? "Đã nối Shopee" : "Dữ liệu mẫu"}

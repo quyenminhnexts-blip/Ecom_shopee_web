@@ -118,7 +118,6 @@ function TongQuan({ m, p, data, range }: { m: M; p: M; data: Data; range: Return
   const prevVisits = range.days.reduce((s, d) => s + visitsForDay(addDays(d, -range.days.length)), 0);
   const conv = visits ? m.orderCount / visits : 0;
   const prevConv = prevVisits ? p.orderCount / prevVisits : 0;
-  const adShare = m.netRevenue ? data.orders.filter((o) => o.channel === "Quảng cáo" && !isCancelled(o)).reduce((s, o) => s + o.totalAmount, 0) / m.grossSales : 0;
   const rep = repeatRate(data.orders);
   const impressions = data.ads.reduce((s, a) => s + a.impressions, 0);
   const clicks = data.ads.reduce((s, a) => s + a.clicks, 0);
@@ -143,7 +142,8 @@ function TongQuan({ m, p, data, range }: { m: M; p: M; data: Data; range: Return
         <Kpi label="Tỷ lệ chuyển đổi" value={pct(conv, 2)} d={change(conv, prevConv)} />
         <Kpi label="Giá trị đơn trung bình" value={vnd(m.orderCount ? m.grossSales / m.orderCount : 0)} />
         <Kpi label="Chi phí quảng cáo" value={money(m.adSpend)} d={change(m.adSpend, p.adSpend)} upIsBad />
-        <Kpi label="ROAS" value={roas(m.roasGmv)} d={change(m.roasGmv, p.roasGmv)} />
+        <Kpi label="ROAS theo GMV Ads" value={roas(m.roasGmv)} d={change(m.roasGmv, p.roasGmv)} />
+        <Kpi label="ROAS theo GMV Thuần" value={roas(m.roasNet)} d={change(m.roasNet, p.roasNet)} />
       </div>
 
       <div className="card">
@@ -162,17 +162,14 @@ function TongQuan({ m, p, data, range }: { m: M; p: M; data: Data; range: Return
       <div className="g2">
         <div className="card">
           <h2>Phễu quảng cáo</h2>
-          <div className="funnel">
+          <div className="funnelviz" role="img" aria-label="Phễu quảng cáo: hiển thị, nhấp, đơn">
             {funnel.map(([l, v, d], i) => (
-              <div key={l}>
-                <div className="sm mut">{l}</div>
-                <b className="num" style={{ fontSize: 20 }}>
-                  {v.toLocaleString("vi-VN")}
-                </b>
-                <div className="meter">
-                  <b style={{ width: `${[100, 60, 30][i]}%` }} />
+              <div key={l} className={`fstep fs${i}`}>
+                <div className="fshape">
+                  <span className="sm">{l}</span>
+                  <b className="num">{v.toLocaleString("vi-VN")}</b>
                 </div>
-                <div className="sm mut">{d}</div>
+                <div className="fdrop sm mut">{i === 0 ? d : `↓ ${d}`}</div>
               </div>
             ))}
           </div>
@@ -181,17 +178,7 @@ function TongQuan({ m, p, data, range }: { m: M; p: M; data: Data; range: Return
           </p>
         </div>
         <div className="card">
-          <h2>Doanh số quảng cáo và tự nhiên</h2>
-          <div className="stackbar" role="img" aria-label="Tỷ trọng doanh số">
-            <b style={{ width: `${adShare * 100}%`, background: "var(--acc)" }} />
-            <b style={{ width: `${(1 - adShare) * 100}%`, background: "var(--s2)" }} />
-          </div>
-          <div className="legend">
-            <span><i style={{ background: "var(--acc)" }} />Từ quảng cáo {pct(adShare, 0)}</span>
-            <span><i style={{ background: "var(--s2)" }} />Tự nhiên và kênh khác {pct(1 - adShare, 0)}</span>
-          </div>
-          <p className="sm mut">Tự nhiên càng cao thì shop càng ít phụ thuộc quảng cáo.</p>
-          <h2 style={{ marginTop: 12 }}>Khách quay lại</h2>
+          <h2>Khách quay lại</h2>
           <p style={{ margin: 0 }}>
             <b className="num" style={{ fontSize: 22 }}>{pct(rep.rate)}</b> <span className="mut">· {rep.repeat}/{rep.buyers} khách mua từ 2 đơn trở lên trong kỳ</span>
           </p>

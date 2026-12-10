@@ -8,8 +8,8 @@ import { vnDateKey, vnHour } from "./time";
  * - Doanh thu thuần: doanh số trừ đơn huỷ và đơn hoàn.
  * - Chi phí quảng cáo: tổng chi phí Shopee Ads.
  * - % chi phí QC: chi phí QC / doanh thu thuần.
- * - ROAS theo GMV Shopee: doanh số quảng cáo (Shopee tính) / chi phí QC.
- * - ROAS theo doanh thu thuần: doanh thu thuần / chi phí QC.
+ * - ROAS theo GMV Ads: doanh số quảng cáo (Shopee tính) / chi phí QC.
+ * - ROAS theo GMV Thuần: doanh thu thuần / chi phí QC.
  */
 export interface DashboardMetrics {
   grossSales: number;
