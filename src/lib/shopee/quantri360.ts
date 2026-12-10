@@ -34,9 +34,50 @@ const cache = new Map<string, { at: number; value: unknown; ttl: number }>();
 
 /** Quảng cáo "Tự động chọn sản phẩm (cấp shop)" của Shopee = chiến dịch GMS (GMV Max); API này riêng, không nằm trong danh sách chiến dịch thường. */
 export const GMS_CAMPAIGN_NAME = "Tự động chọn sản phẩm (cấp shop)";
+export const SHOP_LEVEL_NAME = "Quảng cáo cấp shop (tự động chọn sản phẩm, hiển thị shop, livestream)";
 
 function toShopeeDate(key: string): string {
   return `${key.slice(8, 10)}-${key.slice(5, 7)}-${key.slice(0, 4)}`;
+}
+
+interface CpcRaw {
+  date: string;
+  expense?: number;
+  impression?: number;
+  clicks?: number;
+  broad_gmv?: number;
+  broad_order?: number;
+}
+interface CpcDay {
+  date: string;
+  expense: number;
+  impressions: number;
+  clicks: number;
+  gmv: number;
+  orders: number;
+}
+
+/** Quảng cáo cấp shop (tự động chọn sản phẩm, hiển thị shop, livestream) = tổng toàn shop trừ đi các chiến dịch thường, theo từng ngày. */
+export function shopLevelResidual(product: AdDailyPerformance[], totals: CpcDay[]): AdDailyPerformance[] {
+  const out: AdDailyPerformance[] = [];
+  for (const t of totals) {
+    const mine = product.filter((p) => p.date === t.date);
+    const sum = (f: (p: AdDailyPerformance) => number) => mine.reduce((n, p) => n + f(p), 0);
+    const expense = t.expense - sum((p) => p.expense);
+    if (expense <= 0) continue; // lệch nhỏ do làm tròn hoặc dữ liệu cập nhật chậm: bỏ qua
+    out.push({
+      campaignId: "shop-level",
+      campaignName: SHOP_LEVEL_NAME,
+      date: t.date,
+      impressions: Math.max(0, t.impressions - sum((p) => p.impressions)),
+      clicks: Math.max(0, t.clicks - sum((p) => p.clicks)),
+      expense,
+      gmv: Math.max(0, t.gmv - sum((p) => p.gmv)),
+      orders: Math.max(0, t.orders - sum((p) => p.orders)),
+      dailyBudget: null,
+    });
+  }
+  return out;
 }
 
 interface GmsReport {
@@ -61,7 +102,7 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
    * Chưa mua/liên kết gói Ads thì Quantri360 từ chối; khi đó coi như chưa có số quảng cáo thay vì làm sập cả màn hình.
    */
   override async getAdDailyPerformance(range: TimeRange): Promise<AdDailyPerformance[]> {
-    const safe = async (f: () => Promise<AdDailyPerformance[]>) => {
+    const safe = async <T>(f: () => Promise<T[]>): Promise<T[]> => {
       try {
         return await f();
       } catch (e) {
@@ -70,8 +111,40 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
       }
     };
     const product = await safe(() => super.getAdDailyPerformance(range));
+    // Số tổng chuẩn của Shopee là "CPC toàn shop theo ngày" (đã gồm chiến dịch tự động cấp shop, quảng cáo shop, livestream).
+    // Phần chênh so với các chiến dịch thường chính là nhóm quảng cáo cấp shop; lấy bằng hiệu thì chỉ tốn 1 lượt gọi cho cả tháng.
+    const totals = await safe(() => this.getAllCpcDaily(range));
+    if (totals.length) return [...product, ...shopLevelResidual(product, totals)];
+    // API tổng không dùng được thì quay về lấy riêng chiến dịch GMS từng ngày.
     const gms = await safe(() => this.getGmsDaily(range));
     return [...product, ...gms];
+  }
+
+  /** Tổng CPC toàn shop theo ngày, chia tối đa 31 ngày/lần (giới hạn của Shopee). */
+  private async getAllCpcDaily(range: TimeRange): Promise<CpcDay[]> {
+    const today = vnDateKey(new Date());
+    const first = vnDateKey(range.from);
+    const last = vnDateKey(new Date(range.to.getTime() - 1));
+    const end = last > today ? today : last;
+    if (end < first) return [];
+    const days = eachDay(first, end);
+    const out: CpcDay[] = [];
+    for (let i = 0; i < days.length; i += 30) {
+      const chunk = days.slice(i, i + 30);
+      // Shopee không cho start = end, nên khoảng 1 ngày thì lấy thêm ngày trước đó rồi lọc.
+      const start = chunk.length === 1 ? addDays(chunk[0], -1) : chunk[0];
+      const r = await this.call<CpcRaw[]>("/api/v2/ads/get_all_cpc_ads_daily_performance", {
+        start_date: toShopeeDate(start),
+        end_date: toShopeeDate(chunk[chunk.length - 1]),
+      });
+      for (const x of Array.isArray(r) ? r : []) {
+        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(x.date);
+        const date = m ? `${m[3]}-${m[2]}-${m[1]}` : x.date;
+        if (!chunk.includes(date)) continue;
+        out.push({ date, expense: Math.round(x.expense ?? 0), impressions: x.impression ?? 0, clicks: x.clicks ?? 0, gmv: Math.round(x.broad_gmv ?? 0), orders: x.broad_order ?? 0 });
+      }
+    }
+    return out;
   }
 
   /** GMS chỉ trả tổng cho cả khoảng, nên lấy từng ngày một. Ngày đã qua đổi rất ít nên nhớ lâu để đỡ tốn lượt gọi (gói Ads 6.000 lượt/tháng). */
