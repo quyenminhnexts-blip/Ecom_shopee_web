@@ -140,6 +140,11 @@ describe("Quantri360Source", () => {
     expect(platformFor("/api/v2/ads/get_total_balance")).toBe("shopee_ads");
   });
 
+  it("đọc được cả kết quả trả thẳng ở ngoài cùng (get_shop_info)", async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ error: "", message: "", shop_name: "WellNex Store", region: "VN" }), { status: 200 })) as unknown as typeof fetch;
+    expect((await new Quantri360Source({ apiKey: "k", fetchImpl }).getShopInfo()).name).toBe("WellNex Store");
+  });
+
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ ok: false, error: "endpoint_not_allowed", message: "Không được phép" }), { status: 403 })) as unknown as typeof fetch;
     await expect(new Quantri360Source({ apiKey: "k", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
