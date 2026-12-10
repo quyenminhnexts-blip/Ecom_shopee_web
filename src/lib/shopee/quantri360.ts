@@ -40,11 +40,12 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
       headers: { Authorization: `Bearer ${this.q.apiKey}` },
       cache: "no-store",
     });
-    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string; response?: T };
+    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string; response?: T; data?: T };
     if (!res.ok || body.error) {
       // Lỗi của Quantri360 (vd. 403 endpoint_not_allowed, 503 upstream_busy) hoặc của Shopee đều có error + message.
       throw new ShopeeApiError(body.message || `Quantri360 trả lỗi ${res.status}`, body.error);
     }
-    return body.response as T;
+    // Phần lớn API của Shopee bọc kết quả trong "response", nhưng một số (vd. get_shop_info) trả thẳng ở ngoài cùng.
+    return (body.response ?? body.data ?? body) as T;
   }
 }
