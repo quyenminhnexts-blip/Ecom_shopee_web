@@ -1,4 +1,5 @@
 import { ShopeeApiError, ShopeeOpenPlatformSource } from "./open-platform";
+import type { AdDailyPerformance, TimeRange } from "./types";
 
 /**
  * Lấy dữ liệu Shopee qua Quantri360 (nhà cung cấp trung gian đã được Shopee cấp quyền) — CHỈ CHẠY TRÊN MÁY CHỦ.
@@ -24,6 +25,10 @@ export function platformFor(path: string): "shopee" | "shopee_ads" {
   return path.startsWith("/api/v2/ads/") ? "shopee_ads" : "shopee";
 }
 
+/** Giữ kết quả vài phút để mỗi lần mở trang không tốn thêm lượt gọi (gói Order chỉ có 20.000 lượt/tháng). */
+const CACHE_MS = 5 * 60_000;
+const cache = new Map<string, { at: number; value: unknown }>();
+
 export class Quantri360Source extends ShopeeOpenPlatformSource {
   private readonly q: Quantri360Config;
 
@@ -33,7 +38,26 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     this.q = cfg;
   }
 
+  /** Chưa mua/liên kết gói Ads thì Quantri360 từ chối; khi đó coi như chưa có số quảng cáo thay vì làm sập cả màn hình. */
+  override async getAdDailyPerformance(range: TimeRange): Promise<AdDailyPerformance[]> {
+    try {
+      return await super.getAdDailyPerformance(range);
+    } catch (e) {
+      if (e instanceof ShopeeApiError) return [];
+      throw e;
+    }
+  }
+
   override async call<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+    const key = `${this.q.apiKey}|${this.q.shopId ?? ""}|${path}|${JSON.stringify(params)}`;
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
+    const value = await this.fetchOnce<T>(path, params);
+    cache.set(key, { at: Date.now(), value });
+    return value;
+  }
+
+  private async fetchOnce<T>(path: string, params: Record<string, string | number>): Promise<T> {
     const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
     if (this.q.shopId) q.set("platform_shop_id", this.q.shopId);
     const res = await (this.q.fetchImpl ?? fetch)(`${QUANTRI360_BASE}/${platformFor(path)}${path}?${q}`, {
