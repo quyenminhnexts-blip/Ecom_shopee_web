@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { MockShopDataSource } from "../shopee/mock-source";
 import { buildAuthUrl, exchangeCodeForToken, ShopeeOpenPlatformSource, signRequest } from "../shopee/open-platform";
-import { Quantri360Source, platformFor } from "../shopee/quantri360";
+import { Quantri360Source, platformFor, shopLevelResidual } from "../shopee/quantri360";
 import { parseRange, toTimeRange } from "../range";
 import { vnDateKey, vnStartOfDay } from "../time";
 
@@ -203,6 +203,17 @@ describe("Quantri360Source", () => {
     expect(JSON.parse(posts[0])).toEqual({ start_date: `${day.slice(8)}-${day.slice(5, 7)}-${day.slice(0, 4)}`, end_date: `${day.slice(8)}-${day.slice(5, 7)}-${day.slice(0, 4)}` });
     expect(ads).toHaveLength(1);
     expect(ads[0]).toMatchObject({ campaignId: "99", date: day, expense: 120000, gmv: 600000, orders: 3 });
+  });
+
+  it("quảng cáo cấp shop = tổng toàn shop trừ chiến dịch thường, theo ngày", () => {
+    const product = [{ campaignId: "1", campaignName: "A", date: "2026-12-09", impressions: 100, clicks: 10, expense: 174819, gmv: 900000, orders: 2, dailyBudget: null }];
+    const totals = [
+      { date: "2026-12-09", expense: 206323, impressions: 150, clicks: 14, gmv: 1000000, orders: 2 },
+      { date: "2026-12-08", expense: 0, impressions: 0, clicks: 0, gmv: 0, orders: 0 },
+    ];
+    const rows = shopLevelResidual(product, totals);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ date: "2026-12-09", expense: 31504, impressions: 50, clicks: 4, gmv: 100000, orders: 0 });
   });
 
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
