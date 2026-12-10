@@ -1,4 +1,5 @@
 import { ShopeeApiError, ShopeeOpenPlatformSource } from "./open-platform";
+import { addDays, eachDay, vnDateKey } from "../time";
 import type { AdDailyPerformance, TimeRange } from "./types";
 
 /**
@@ -29,7 +30,22 @@ export function platformFor(path: string): "shopee" | "shopee_ads" {
 
 /** Giữ kết quả vài phút để mỗi lần mở trang không tốn thêm lượt gọi (gói Order chỉ có 20.000 lượt/tháng). */
 const CACHE_MS = 5 * 60_000;
-const cache = new Map<string, { at: number; value: unknown }>();
+const cache = new Map<string, { at: number; value: unknown; ttl: number }>();
+
+/** Quảng cáo "Tự động chọn sản phẩm (cấp shop)" của Shopee = chiến dịch GMS (GMV Max); API này riêng, không nằm trong danh sách chiến dịch thường. */
+export const GMS_CAMPAIGN_NAME = "Tự động chọn sản phẩm (cấp shop)";
+
+function toShopeeDate(key: string): string {
+  return `${key.slice(8, 10)}-${key.slice(5, 7)}-${key.slice(0, 4)}`;
+}
+
+interface GmsReport {
+  expense: number;
+  impression: number;
+  clicks: number;
+  broad_gmv: number;
+  broad_order: number;
+}
 
 export class Quantri360Source extends ShopeeOpenPlatformSource {
   private readonly q: Quantri360Config;
@@ -40,22 +56,99 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     this.q = cfg;
   }
 
-  /** Chưa mua/liên kết gói Ads thì Quantri360 từ chối; khi đó coi như chưa có số quảng cáo thay vì làm sập cả màn hình. */
+  /**
+   * Quảng cáo = chiến dịch thường (nhóm/đơn) + chiến dịch GMS (Tự động chọn sản phẩm cấp shop).
+   * Chưa mua/liên kết gói Ads thì Quantri360 từ chối; khi đó coi như chưa có số quảng cáo thay vì làm sập cả màn hình.
+   */
   override async getAdDailyPerformance(range: TimeRange): Promise<AdDailyPerformance[]> {
-    try {
-      return await super.getAdDailyPerformance(range);
-    } catch (e) {
-      if (e instanceof ShopeeApiError) return [];
-      throw e;
+    const safe = async (f: () => Promise<AdDailyPerformance[]>) => {
+      try {
+        return await f();
+      } catch (e) {
+        if (e instanceof ShopeeApiError) return [];
+        throw e;
+      }
+    };
+    const product = await safe(() => super.getAdDailyPerformance(range));
+    const gms = await safe(() => this.getGmsDaily(range));
+    return [...product, ...gms];
+  }
+
+  /** GMS chỉ trả tổng cho cả khoảng, nên lấy từng ngày một. Ngày đã qua đổi rất ít nên nhớ lâu để đỡ tốn lượt gọi (gói Ads 6.000 lượt/tháng). */
+  private async getGmsDaily(range: TimeRange): Promise<AdDailyPerformance[]> {
+    const today = vnDateKey(new Date());
+    const first = vnDateKey(range.from);
+    const last = vnDateKey(new Date(range.to.getTime() - 1));
+    const end = last > today ? today : last;
+    if (end < first) return [];
+    const out: AdDailyPerformance[] = [];
+    for (const day of eachDay(first, end)) {
+      const ttl = day >= addDays(today, -2) ? CACHE_MS : 7 * 24 * 3_600_000; // gần đây: 5 phút; cũ: 7 ngày
+      const d = toShopeeDate(day);
+      const r = await this.cached<{ campaign_id?: number; report?: GmsReport }>(
+        "POST",
+        "/api/v2/ads/get_gms_campaign_performance",
+        {},
+        { start_date: d, end_date: d },
+        ttl,
+      ).catch((e) => {
+        if (e instanceof ShopeeApiError) return null;
+        throw e;
+      });
+      const m = r?.report;
+      if (!m || !(m.expense > 0 || m.impression > 0)) continue;
+      out.push({
+        campaignId: String(r?.campaign_id ?? "gms"),
+        campaignName: GMS_CAMPAIGN_NAME,
+        date: day,
+        impressions: m.impression ?? 0,
+        clicks: m.clicks ?? 0,
+        expense: Math.round(m.expense ?? 0),
+        gmv: Math.round(m.broad_gmv ?? 0),
+        orders: m.broad_order ?? 0,
+        dailyBudget: null,
+      });
     }
+    return out;
+  }
+
+  /**
+   * Chẩn đoán chi phí quảng cáo một ngày, tách theo từng nguồn, để đối chiếu với Seller Centre.
+   * Chỉ trả số tiền (không có thông tin khách). Mỗi phần lỗi thì ghi lỗi riêng, không làm hỏng phần khác.
+   */
+  async adsBreakdown(day: string) {
+    const part = async <T>(f: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> => {
+      try {
+        return { ok: true, value: await f() };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    };
+    const range = { from: new Date(Date.parse(`${day}T00:00:00+07:00`)), to: new Date(Date.parse(`${day}T00:00:00+07:00`) + 86_400_000) };
+    const product = await part(async () => (await super.getAdDailyPerformance(range)).reduce((n, a) => n + a.expense, 0));
+    const gms = await part(async () => (await this.getGmsDaily(range)).reduce((n, a) => n + a.expense, 0));
+    // API "toàn shop theo ngày" không cho start = end nên lấy thêm ngày hôm trước rồi chọn đúng ngày.
+    const allCpc = await part(async () => {
+      const r = await this.call<{ date: string; expense: number }[]>("/api/v2/ads/get_all_cpc_ads_daily_performance", {
+        start_date: toShopeeDate(addDays(day, -1)),
+        end_date: toShopeeDate(day),
+      });
+      const row = (Array.isArray(r) ? r : []).find((x) => x.date === toShopeeDate(day));
+      return Math.round(row?.expense ?? 0);
+    });
+    return { day, chiPhiChienDichThuong: product, chiPhiTuDongChonSanPham: gms, tongCpcToanShop: allCpc };
   }
 
   override async call<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
-    const key = `${this.keyFor(path)}|${this.q.shopId ?? ""}|${path}|${JSON.stringify(params)}`;
+    return this.cached<T>("GET", path, params, undefined, CACHE_MS);
+  }
+
+  private async cached<T>(method: "GET" | "POST", path: string, params: Record<string, string | number>, body: unknown, ttl: number): Promise<T> {
+    const key = `${this.keyFor(path)}|${this.q.shopId ?? ""}|${method}|${path}|${JSON.stringify(params)}|${JSON.stringify(body ?? null)}`;
     const hit = cache.get(key);
-    if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
-    const value = await this.fetchOnce<T>(path, params);
-    cache.set(key, { at: Date.now(), value });
+    if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
+    const value = await this.fetchOnce<T>(method, path, params, body);
+    cache.set(key, { at: Date.now(), value, ttl });
     return value;
   }
 
@@ -63,19 +156,21 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     return platformFor(path) === "shopee_ads" ? (this.q.adsApiKey || this.q.apiKey) : this.q.apiKey;
   }
 
-  private async fetchOnce<T>(path: string, params: Record<string, string | number>): Promise<T> {
+  private async fetchOnce<T>(method: "GET" | "POST", path: string, params: Record<string, string | number>, body?: unknown): Promise<T> {
     const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
     if (this.q.shopId) q.set("platform_shop_id", this.q.shopId);
     const res = await (this.q.fetchImpl ?? fetch)(`${QUANTRI360_BASE}/${platformFor(path)}${path}?${q}`, {
-      headers: { Authorization: `Bearer ${this.keyFor(path)}` },
+      method,
+      headers: { Authorization: `Bearer ${this.keyFor(path)}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
-    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string; response?: T; data?: T };
-    if (!res.ok || body.error) {
+    const out = (await res.json().catch(() => ({}))) as { error?: string; message?: string; response?: T; data?: T };
+    if (!res.ok || out.error) {
       // Lỗi của Quantri360 (vd. 403 endpoint_not_allowed, 503 upstream_busy) hoặc của Shopee đều có error + message.
-      throw new ShopeeApiError(body.message || `Quantri360 trả lỗi ${res.status}`, body.error);
+      throw new ShopeeApiError(out.message || `Quantri360 trả lỗi ${res.status}`, out.error);
     }
     // Phần lớn API của Shopee bọc kết quả trong "response", nhưng một số (vd. get_shop_info) trả thẳng ở ngoài cùng.
-    return (body.response ?? body.data ?? body) as T;
+    return (out.response ?? out.data ?? out) as T;
   }
 }

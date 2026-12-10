@@ -4,7 +4,7 @@ import { MockShopDataSource } from "../shopee/mock-source";
 import { buildAuthUrl, exchangeCodeForToken, ShopeeOpenPlatformSource, signRequest } from "../shopee/open-platform";
 import { Quantri360Source, platformFor } from "../shopee/quantri360";
 import { parseRange, toTimeRange } from "../range";
-import { vnStartOfDay } from "../time";
+import { vnDateKey, vnStartOfDay } from "../time";
 
 describe("signRequest", () => {
   it("HMAC-SHA256 của chuỗi ghép, dạng hex", () => {
@@ -183,6 +183,26 @@ describe("Quantri360Source", () => {
       expect(Array.isArray(ads)).toBe(true);
       if (perf) expect(ads[0]?.expense).toBe(5000);
     }
+  });
+
+  it("cộng thêm chiến dịch Tự động chọn sản phẩm (GMS), lấy từng ngày bằng POST", async () => {
+    const day = vnDateKey(new Date());
+    const posts: string[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (init?.method === "POST") {
+        posts.push(String(init.body));
+        return new Response(JSON.stringify({ error: "", response: { campaign_id: 99, report: { expense: 120000, impression: 100, clicks: 5, broad_gmv: 600000, broad_order: 3 } } }), { status: 200 });
+      }
+      if (u.includes("get_product_level_campaign_id_list")) return new Response(JSON.stringify({ response: { has_next_page: false, campaign_list: [] } }), { status: 200 });
+      return new Response(JSON.stringify({ response: {} }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const src = new Quantri360Source({ apiKey: "k-gms", shopId: "gms-test", fetchImpl });
+    const ads = await src.getAdDailyPerformance(toTimeRange(day, day));
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0])).toEqual({ start_date: `${day.slice(8)}-${day.slice(5, 7)}-${day.slice(0, 4)}`, end_date: `${day.slice(8)}-${day.slice(5, 7)}-${day.slice(0, 4)}` });
+    expect(ads).toHaveLength(1);
+    expect(ads[0]).toMatchObject({ campaignId: "99", date: day, expense: 120000, gmv: 600000, orders: 3 });
   });
 
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
