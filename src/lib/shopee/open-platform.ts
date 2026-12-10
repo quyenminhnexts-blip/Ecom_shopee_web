@@ -235,7 +235,9 @@ export class ShopeeOpenPlatformSource implements ShopDataSource {
           end_date: toShopeeDate(end),
           campaign_id_list: ids.slice(i, i + 100).join(","),
         });
-        for (const shop of r ?? []) {
+        // Tài liệu Shopee ghi là danh sách theo shop, nhưng có nơi trả một đối tượng; chấp nhận cả hai (và rỗng).
+        const shops = Array.isArray(r) ? r : r && typeof r === "object" ? [r as (typeof r)[number]] : [];
+        for (const shop of shops) {
           for (const c of shop.campaign_list ?? []) {
             for (const m of c.metrics_list ?? []) {
               const date = toDateKey(m.date);
