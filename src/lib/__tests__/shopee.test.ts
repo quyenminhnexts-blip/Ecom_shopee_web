@@ -171,6 +171,20 @@ describe("Quantri360Source", () => {
     expect(auths).toEqual(["order:Bearer KO", "ads:Bearer KA"]);
   });
 
+  it("quảng cáo: kết quả trả dạng đối tượng hoặc rỗng không làm sập", async () => {
+    for (const perf of [{ campaign_list: [{ campaign_id: 1, ad_name: "A", metrics_list: [{ date: "09-12-2026", impression: 10, clicks: 2, expense: 5000, broad_gmv: 20000, broad_order: 1 }] }] }, undefined]) {
+      const fetchImpl = (async (url: string) => {
+        const u = String(url);
+        const response = u.includes("get_product_level_campaign_id_list") ? { has_next_page: false, campaign_list: [{ campaign_id: 1 }] } : perf;
+        return new Response(JSON.stringify(response === undefined ? { error: "", message: "" } : { response }), { status: 200 });
+      }) as unknown as typeof fetch;
+      const src = new Quantri360Source({ apiKey: "k-ads-" + String(!!perf), fetchImpl });
+      const ads = await src.getAdDailyPerformance(toTimeRange("2026-12-09", "2026-12-09"));
+      expect(Array.isArray(ads)).toBe(true);
+      if (perf) expect(ads[0]?.expense).toBe(5000);
+    }
+  });
+
   it("báo lỗi dễ hiểu khi Quantri360 từ chối", async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ ok: false, error: "endpoint_not_allowed", message: "Không được phép" }), { status: 403 })) as unknown as typeof fetch;
     await expect(new Quantri360Source({ apiKey: "k-loi", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
