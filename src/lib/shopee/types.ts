@@ -63,6 +63,30 @@ export interface AdDailyPerformance {
   dailyBudget: number | null;
 }
 
+/** Trạng thái yêu cầu trả hàng/hoàn tiền theo Shopee (API Return). */
+export type ReturnRequestStatus =
+  | "REQUESTED"
+  | "ACCEPTED"
+  | "PROCESSING"
+  | "JUDGING"
+  | "SELLER_DISPUTE"
+  | "CLOSED"
+  | "CANCELLED";
+
+/** Một yêu cầu trả hàng/hoàn tiền của khách. */
+export interface ReturnRequest {
+  returnSn: string;
+  orderSn: string;
+  createdAt: Date;
+  status: ReturnRequestStatus;
+  /** Tiền hoàn cho khách (đồng). */
+  refundAmount: number;
+  /** Lý do khách chọn, đã dịch sang tiếng Việt. */
+  reason: string;
+  /** Tên sản phẩm bị trả. */
+  productName: string;
+}
+
 export interface ShopInfo {
   shopId: string;
   name: string;
@@ -84,4 +108,6 @@ export interface ShopDataSource {
   getShopInfo(): Promise<ShopInfo>;
   getOrders(range: TimeRange): Promise<Order[]>;
   getAdDailyPerformance(range: TimeRange): Promise<AdDailyPerformance[]>;
+  /** Yêu cầu trả hàng tạo trong khoảng thời gian. */
+  getReturns(range: TimeRange): Promise<ReturnRequest[]>;
 }
