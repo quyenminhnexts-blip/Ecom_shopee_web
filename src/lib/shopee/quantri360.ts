@@ -1,6 +1,6 @@
 import { ShopeeApiError, ShopeeOpenPlatformSource } from "./open-platform";
 import { addDays, eachDay, vnDateKey } from "../time";
-import type { AdDailyPerformance, TimeRange } from "./types";
+import type { AdDailyPerformance, Order, TimeRange } from "./types";
 
 /**
  * Lấy dữ liệu Shopee qua Quantri360 (nhà cung cấp trung gian đã được Shopee cấp quyền) — CHỈ CHẠY TRÊN MÁY CHỦ.
@@ -88,6 +88,9 @@ interface GmsReport {
   broad_order: number;
 }
 
+/** Yêu cầu đã được chấp nhận hoặc đã đóng (hoàn tiền xong) thì trừ khỏi doanh thu thuần; đang chờ phán xử thì chưa trừ. */
+const REFUNDED_STATUS = new Set(["ACCEPTED", "CLOSED"]);
+
 export class Quantri360Source extends ShopeeOpenPlatformSource {
   private readonly q: Quantri360Config;
 
@@ -95,6 +98,24 @@ export class Quantri360Source extends ShopeeOpenPlatformSource {
     // Các trường Partner của Shopee không dùng tới ở đây (Quantri360 ký thay).
     super({ partnerId: 0, partnerKey: "", shopId: Number(cfg.shopId ?? 0), accessToken: "", host: QUANTRI360_BASE, fetchImpl: cfg.fetchImpl });
     this.q = cfg;
+  }
+
+  /**
+   * Đơn hàng + đánh dấu đơn đã hoàn tiền theo API Return (Shopee chỉ báo "TO_RETURN" khi đang trả, không báo đơn đã trả xong).
+   * Yêu cầu trả hàng tạo SAU đơn nên lấy từ đầu kỳ tới hiện tại. Lỗi API Return thì bỏ qua, vẫn dùng trạng thái đơn.
+   */
+  override async getOrders(range: TimeRange): Promise<Order[]> {
+    const orders = await super.getOrders(range);
+    if (!orders.length) return orders;
+    let returns;
+    try {
+      returns = await this.getReturns({ from: range.from, to: new Date() });
+    } catch (e) {
+      if (e instanceof ShopeeApiError) return orders;
+      throw e;
+    }
+    const refunded = new Set(returns.filter((r) => REFUNDED_STATUS.has(r.status)).map((r) => r.orderSn));
+    return orders.map((o) => (refunded.has(o.orderSn) ? { ...o, returned: true } : o));
   }
 
   /**

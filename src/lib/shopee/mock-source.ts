@@ -1,4 +1,5 @@
-import type { AdDailyPerformance, Order, OrderStatus, ShopDataSource, ShopInfo, TimeRange } from "./types";
+import type { AdDailyPerformance, Order, OrderStatus, ReturnRequest, ShopDataSource, ShopInfo, TimeRange } from "./types";
+import { MOCK_RETURNS } from "../mock/returns";
 import { eachDay, vnDateKey, vnStartOfDay } from "../time";
 
 /**
@@ -162,6 +163,21 @@ export class MockShopDataSource implements ShopDataSource {
       const frac = d === todayKey ? (now.getTime() - vnStartOfDay(d).getTime()) / 86_400_000 : 1;
       return adsForDay(d, frac);
     });
+  }
+
+  /** Hàng hoàn mẫu: lấy từ danh sách kiện mẫu, tính lùi từ thời điểm hiện tại. */
+  async getReturns(range: TimeRange): Promise<ReturnRequest[]> {
+    const now = this.now();
+    const status = { "dang-ve": "ACCEPTED", "cho-kiem": "PROCESSING", "da-nhan": "CLOSED", "co-van-de": "SELLER_DISPUTE" } as const;
+    return MOCK_RETURNS.map((r): ReturnRequest => ({
+      returnSn: `RT-${r.orderSn}`,
+      orderSn: r.orderSn,
+      createdAt: new Date(now.getTime() - r.sentDaysAgo * 86_400_000),
+      status: status[r.status],
+      refundAmount: r.value,
+      reason: r.reason,
+      productName: r.product,
+    })).filter((r) => r.createdAt >= range.from && r.createdAt < range.to);
   }
 
   private days(range: TimeRange, to: Date): string[] {

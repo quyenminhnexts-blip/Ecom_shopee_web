@@ -7,7 +7,7 @@ export interface ReturnParcel {
   id: string;
   orderSn: string;
   product: string;
-  reason: "Khách trả hàng" | "Giao không thành công" | "Huỷ khi đang giao";
+  reason: string;
   /** Số ngày kể từ lúc kiện được gửi trả. */
   sentDaysAgo: number;
   value: number;

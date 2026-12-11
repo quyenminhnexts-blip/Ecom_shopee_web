@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { addDays, eachDay, vnDateKey } from "../time";
-import type { AdDailyPerformance, Order, OrderStatus, ShopDataSource, ShopInfo, TimeRange } from "./types";
+import type { AdDailyPerformance, Order, OrderStatus, ReturnRequest, ReturnRequestStatus, ShopDataSource, ShopInfo, TimeRange } from "./types";
 
 /**
  * Nối Shopee Open Platform (API v2) — CHỈ CHẠY TRÊN MÁY CHỦ.
@@ -132,6 +132,53 @@ function toShopeeDate(key: string): string {
   return `${key.slice(8, 10)}-${key.slice(5, 7)}-${key.slice(0, 4)}`;
 }
 
+interface RawReturn {
+  return_sn: string;
+  order_sn: string;
+  create_time: number;
+  status: string;
+  reason?: string;
+  text_reason?: string;
+  refund_amount?: number;
+  item?: { name?: string; item_name?: string }[];
+}
+
+const KNOWN_RETURN_STATUS = new Set<ReturnRequestStatus>(["REQUESTED", "ACCEPTED", "PROCESSING", "JUDGING", "SELLER_DISPUTE", "CLOSED", "CANCELLED"]);
+
+/** Lý do trả hàng của Shopee (mã tiếng Anh) -> tiếng Việt dễ hiểu. Mã lạ thì giữ lời khách ghi. */
+const RETURN_REASON_VI: Record<string, string> = {
+  NOT_RECEIPT: "Chưa nhận được hàng",
+  NONRECEIPT: "Chưa nhận được hàng",
+  WRONG_ITEM: "Giao sai hàng",
+  ITEM_WRONGDAMAGED: "Hàng sai hoặc hư hỏng",
+  DAMAGED: "Hàng hư hỏng",
+  DIFFERENT_DESCRIPTION: "Khác mô tả",
+  NOT_AS_DESCRIBED: "Khác mô tả",
+  MISSING_ITEM: "Thiếu hàng",
+  FAKE: "Nghi hàng giả",
+  CHANGE_MIND: "Khách đổi ý",
+  PHYSICAL_DMG: "Hàng hư hỏng",
+  FUNCTIONAL_DMG: "Hàng lỗi, không dùng được",
+  BUYER_NOT_RECEIVED: "Chưa nhận được hàng",
+};
+
+/** Chuyển một yêu cầu trả hàng của Shopee sang kiểu chung của WellNex. */
+export function mapReturn(r: RawReturn): ReturnRequest {
+  const status = KNOWN_RETURN_STATUS.has(r.status as ReturnRequestStatus) ? (r.status as ReturnRequestStatus) : "REQUESTED";
+  const code = (r.reason ?? "").toUpperCase();
+  const first = r.item?.[0];
+  const extra = (r.item?.length ?? 0) > 1 ? ` (+${r.item!.length - 1} sản phẩm)` : "";
+  return {
+    returnSn: r.return_sn,
+    orderSn: r.order_sn,
+    createdAt: new Date(r.create_time * 1000),
+    status,
+    refundAmount: Math.round(r.refund_amount ?? 0),
+    reason: RETURN_REASON_VI[code] ?? (r.text_reason || r.reason || "Không rõ"),
+    productName: `${first?.name ?? first?.item_name ?? "Sản phẩm"}${extra}`,
+  };
+}
+
 export class ShopeeOpenPlatformSource implements ShopDataSource {
   constructor(protected readonly cfg: ShopeeConfig) {}
 
@@ -188,6 +235,26 @@ export class ShopeeOpenPlatformSource implements ShopDataSource {
       out.push(...(r.order_list ?? []).map(mapOrder));
     }
     return out.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
+
+  /** Lấy yêu cầu trả hàng tạo trong khoảng: chia mỗi lần ≤15 ngày (giới hạn của Shopee), mỗi trang 100 yêu cầu. */
+  async getReturns(range: TimeRange): Promise<ReturnRequest[]> {
+    const out = new Map<string, ReturnRequest>();
+    const end = Math.min(range.to.getTime(), Date.now());
+    for (let from = range.from.getTime(); from < end; from += 15 * DAY_MS) {
+      const to = Math.min(from + 15 * DAY_MS, end);
+      for (let page = 0; ; page++) {
+        const r = await this.call<{ more?: boolean; return?: RawReturn[]; returns?: RawReturn[] }>("/api/v2/returns/get_return_list", {
+          page_no: page,
+          page_size: 100,
+          create_time_from: Math.floor(from / 1000),
+          create_time_to: Math.floor(to / 1000),
+        });
+        for (const x of r?.return ?? r?.returns ?? []) out.set(x.return_sn, mapReturn(x));
+        if (!r?.more) break;
+      }
+    }
+    return [...out.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   /**

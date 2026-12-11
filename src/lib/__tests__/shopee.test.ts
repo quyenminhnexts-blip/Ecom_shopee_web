@@ -221,3 +221,37 @@ describe("Quantri360Source", () => {
     await expect(new Quantri360Source({ apiKey: "k-loi", fetchImpl }).getShopInfo()).rejects.toThrow("Không được phép");
   });
 });
+
+describe("Hàng hoàn (API Return)", () => {
+  it("đổi yêu cầu trả hàng của Shopee sang kiểu chung và dịch lý do", async () => {
+    const { mapReturn } = await import("../shopee/open-platform");
+    const r = mapReturn({ return_sn: "R1", order_sn: "O1", create_time: 1_700_000_000, status: "ACCEPTED", reason: "DAMAGED", refund_amount: 539000.4, item: [{ name: "Ga chun" }, { name: "Gối" }] });
+    expect(r).toMatchObject({ returnSn: "R1", orderSn: "O1", status: "ACCEPTED", refundAmount: 539000, reason: "Hàng hư hỏng", productName: "Ga chun (+1 sản phẩm)" });
+  });
+
+  it("đọc danh sách trả hàng qua Quantri360 và đánh dấu đơn đã hoàn", async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(String(url));
+      const u = String(url);
+      const body = u.includes("get_return_list")
+        ? { response: { more: false, return: [{ return_sn: "R1", order_sn: "O1", create_time: Math.floor(Date.now() / 1000), status: "CLOSED", reason: "CHANGE_MIND", refund_amount: 100000, item: [{ name: "Gối" }] }] } }
+        : u.includes("get_order_list")
+          ? { response: { more: false, order_list: [{ order_sn: "O1" }] } }
+          : { response: { order_list: [{ order_sn: "O1", create_time: Math.floor(Date.now() / 1000), order_status: "COMPLETED", total_amount: 100000, item_list: [] }] } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+    const src = new Quantri360Source({ apiKey: "k-returns-test", fetchImpl });
+    const range = { from: new Date(Date.now() - 3 * 86_400_000), to: new Date(Date.now() + 3_600_000) };
+    const returns = await src.getReturns(range);
+    expect(returns).toHaveLength(1);
+    expect(urls.some((u) => u.includes("/v1/shopee/api/v2/returns/get_return_list"))).toBe(true);
+    const orders = await src.getOrders(range);
+    expect(orders[0].returned).toBe(true);
+  });
+
+  it("dữ liệu mẫu có hàng hoàn", async () => {
+    const list = await new MockShopDataSource().getReturns(toTimeRange("2020-01-01", "2099-01-01"));
+    expect(list.length).toBeGreaterThan(0);
+  });
+});
